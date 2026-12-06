@@ -6,3 +6,6 @@
 # window, so freshly published versions never reach the project unseen.
 # Vet and exempt individual versions with minimumReleaseAgeExcludes when needed.
 minimumReleaseAge = 259200 # seconds (3 days)
+
+# Vetted exceptions: official CLI tools needed at latest version.
+minimumReleaseAgeExcludes = ["shadcn", "@shadcn/registry"]
