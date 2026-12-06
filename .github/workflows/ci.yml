@@ -27,6 +27,11 @@ jobs:
       - name: Lint
         run: bunx biome ci
 
+      # typedRoutes types live in .next/types, which doesn't exist on a fresh
+      # checkout — generate them before typechecking.
+      - name: Generate types
+        run: bunx next typegen
+
       - name: Typecheck
         run: bunx tsc --noEmit
 
