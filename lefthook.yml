@@ -1,0 +1,22 @@
+# Git hooks managed by lefthook — see https://lefthook.dev
+# Installed automatically via the `prepare` script on `bun install`.
+
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      # Lint, format, sort imports and Tailwind classes in staged files.
+      # Safe autofixes are applied and re-staged automatically.
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css,html}"
+      run: bunx biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: true
+  commands:
+    typecheck:
+      # TypeScript 7 checks the whole project in under a second on most
+      # codebases, so a full typecheck before pushing stays cheap.
+      run: bunx tsc --noEmit
+    lint:
+      run: bunx biome check --no-errors-on-unmatched

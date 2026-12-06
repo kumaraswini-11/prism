@@ -1,0 +1,14 @@
+# Normalize line endings to LF on commit for all text files.
+# Prevents CRLF noise when the team works across Windows/macOS/Linux.
+* text=auto eol=lf
+
+# Binary assets must never be normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.avif binary
+*.woff binary
+*.woff2 binary
