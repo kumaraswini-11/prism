@@ -20,14 +20,40 @@ import { z } from "zod";
  *   server: { DATABASE_URL: z.url(), API_SECRET: z.string().min(32) },
  *   client: { NEXT_PUBLIC_APP_URL: z.url() },
  */
+/**
+ * Server credentials that the app cannot operate without in production but
+ * that may legitimately be absent during local UI development.
+ */
+function requiredInProduction<T extends z.ZodType>(schema: T) {
+  return process.env.NODE_ENV === "production" ? schema : schema.optional();
+}
+
 export const env = createEnv({
-  server: {},
+  server: {
+    BETTER_AUTH_SECRET: z.string().min(32),
+    BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
+    // Required in production; optional in development so the app can boot
+    // for UI work before credentials are provisioned. Auth itself simply
+    // cannot function until they exist.
+    DATABASE_URL: requiredInProduction(z.url()),
+    RESEND_API_KEY: requiredInProduction(z.string().min(1)),
+    EMAIL_FROM: z.string().min(1).default("Prism <onboarding@resend.dev>"),
+    GOOGLE_CLIENT_ID: requiredInProduction(z.string().min(1)),
+    GOOGLE_CLIENT_SECRET: requiredInProduction(z.string().min(1)),
+  },
   client: {},
   shared: {
     NODE_ENV: z.enum(["development", "test", "production"]),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    DATABASE_URL: process.env.DATABASE_URL,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   },
   /**
    * By default, this library will feed the environment variables directly to
@@ -43,4 +69,9 @@ export const env = createEnv({
    * explicitly specify this option as true.
    */
   emptyStringAsUndefined: true,
+  // Static-analysis contexts (next typegen, CI typecheck) evaluate this
+  // module without any real environment — validation is meaningless there
+  // because nothing executes. Runtime boots (dev server, production) never
+  // set this, so misconfiguration still crashes them at boot as designed.
+  skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
 });

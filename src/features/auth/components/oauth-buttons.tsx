@@ -1,19 +1,29 @@
+"use client";
+
 import { Button } from "@/components/shadcn-ui/button";
 import { Separator } from "@/components/shadcn-ui/separator";
+import { authClient } from "@/lib/auth-client";
 
-// Shared OAuth + divider block used by both auth forms.
-// TODO(auth): wire providers to the auth backend.
+// GitHub was removed per the honest-UI rule — only providers with real
+// backing configuration get a button. Google is wired through Better Auth.
 export function OAuthButtons() {
+  function signInWithGoogle() {
+    void authClient.signIn.social({
+      provider: "google",
+      callbackURL: `${window.location.origin}/`,
+    });
+  }
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <Button type="button" variant="outline">
-          GitHub
-        </Button>
-        <Button type="button" variant="outline">
-          Google
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        onClick={signInWithGoogle}
+      >
+        Continue with Google
+      </Button>
       <div className="my-6 flex items-center gap-3">
         <Separator className="flex-1" />
         <span className="text-11 font-medium tracking-wide text-muted-foreground uppercase">

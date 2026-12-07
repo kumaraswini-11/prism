@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/shadcn-ui/button";
@@ -13,24 +14,35 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import { FieldGroup } from "@/components/shadcn-ui/field";
+import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { AuthFormField } from "@/features/auth/components/auth-form-field";
 import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { type SignInValues, signInSchema } from "@/features/auth/schemas";
+import { signIn } from "@/lib/auth-client";
 
-// TODO(auth): wire to the auth backend — submission is a structural stub
-// until then; validation is real.
 export function SignInForm() {
+  const router = useRouter();
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   });
 
-  function onSubmit(values: SignInValues) {
-    // TODO(auth): call the sign-in server action with validated values.
-    void values;
+  async function onSubmit(values: SignInValues) {
+    const { error } = await signIn.email({
+      email: values.email,
+      password: values.password,
+      callbackURL: `${window.location.origin}/`,
+    });
+    if (error) {
+      form.setError("root", {
+        message: error.message ?? "Invalid email or password.",
+      });
+      return;
+    }
+    router.push("/");
+    router.refresh();
   }
 
   return (
@@ -63,8 +75,15 @@ export function SignInForm() {
                 <PasswordInput {...field} autoComplete="current-password" />
               )}
             </AuthFormField>
-            <Button type="submit" className="w-full">
-              Sign in
+            {form.formState.errors.root ? (
+              <FieldError>{form.formState.errors.root.message}</FieldError>
+            ) : null}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={form.formState.isSubmitting}
+            >
+              {form.formState.isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
           </FieldGroup>
         </form>

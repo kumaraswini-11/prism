@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/shadcn-ui/button";
@@ -13,26 +14,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import { FieldGroup } from "@/components/shadcn-ui/field";
+import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { AuthFormField } from "@/features/auth/components/auth-form-field";
 import { AuthInput } from "@/features/auth/components/auth-input";
 import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { type SignUpValues, signUpSchema } from "@/features/auth/schemas";
+import { signUp } from "@/lib/auth-client";
 import { site } from "@/lib/site";
 
-// TODO(auth): wire to the auth backend — submission is a structural stub
-// until then; validation is real.
 export function SignUpForm() {
+  const router = useRouter();
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
   });
 
-  function onSubmit(values: SignUpValues) {
-    // TODO(auth): call the sign-up server action with validated values.
-    void values;
+  async function onSubmit(values: SignUpValues) {
+    const { error } = await signUp.email({
+      name: values.name,
+      email: values.email,
+      password: values.password,
+      callbackURL: `${window.location.origin}/`,
+    });
+    if (error) {
+      form.setError("root", {
+        message: error.message ?? "Could not create your account.",
+      });
+      return;
+    }
+    router.push("/");
+    router.refresh();
   }
 
   return (
@@ -69,8 +82,17 @@ export function SignUpForm() {
                 <PasswordInput {...field} autoComplete="new-password" />
               )}
             </AuthFormField>
-            <Button type="submit" className="w-full">
-              Create account
+            {form.formState.errors.root ? (
+              <FieldError>{form.formState.errors.root.message}</FieldError>
+            ) : null}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={form.formState.isSubmitting}
+            >
+              {form.formState.isSubmitting
+                ? "Creating account…"
+                : "Create account"}
             </Button>
           </FieldGroup>
         </form>

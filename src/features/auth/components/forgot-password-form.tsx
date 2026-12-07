@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/shadcn-ui/button";
@@ -13,24 +14,59 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import { FieldGroup } from "@/components/shadcn-ui/field";
+import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { EmailField } from "@/features/auth/components/email-field";
 import {
   type ForgotPasswordValues,
   forgotPasswordSchema,
 } from "@/features/auth/schemas";
+import { authClient } from "@/lib/auth-client";
 
-// TODO(auth): wire to the auth backend — submission is a structural stub
-// until then; validation is real.
 export function ForgotPasswordForm() {
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: "" },
   });
 
-  function onSubmit(values: ForgotPasswordValues) {
-    // TODO(auth): call the password-reset server action with validated values.
-    void values;
+  async function onSubmit(values: ForgotPasswordValues) {
+    const { error } = await authClient.requestPasswordReset({
+      email: values.email,
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) {
+      form.setError("root", {
+        message: error.message ?? "Could not send the reset email.",
+      });
+      return;
+    }
+    setSentTo(values.email);
+  }
+
+  if (sentTo) {
+    return (
+      <Card className="w-full max-w-sm">
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">
+            <h1>Check your inbox</h1>
+          </CardTitle>
+          <CardDescription>
+            If an account exists for {sentTo}, a reset link is on its way. It
+            expires in one hour.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter className="justify-center">
+          <p className="text-sm text-muted-foreground">
+            <Link
+              href="/sign-in"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Back to sign in
+            </Link>
+          </p>
+        </CardFooter>
+      </Card>
+    );
   }
 
   return (
@@ -47,8 +83,15 @@ export function ForgotPasswordForm() {
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
             <EmailField control={form.control} label="Work email" />
-            <Button type="submit" className="w-full">
-              Send reset link
+            {form.formState.errors.root ? (
+              <FieldError>{form.formState.errors.root.message}</FieldError>
+            ) : null}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={form.formState.isSubmitting}
+            >
+              {form.formState.isSubmitting ? "Sending…" : "Send reset link"}
             </Button>
           </FieldGroup>
         </form>
