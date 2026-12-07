@@ -1,1 +1,19 @@
 export { cn } from "cn";
+
+// Derives up to two uppercase initials from a display name or handle.
+// Splits on whitespace and common handle separators: "maya.ui" → "MU".
+export function getInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s.\-_]+/)
+    .filter(Boolean);
+
+  if (words.length === 0) {
+    return "?";
+  }
+
+  return words
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+}

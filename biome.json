@@ -50,7 +50,8 @@
           "level": "error",
           "fix": "safe"
         },
-        "noTailwindRawColors": "error"
+        "noTailwindRawColors": "error",
+        "noTailwindArbitraryValue": "error"
       }
     },
     "domains": {
