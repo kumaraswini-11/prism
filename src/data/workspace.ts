@@ -18,7 +18,18 @@ export const getWorkspaceBySlug = cache(async (slug: string) => {
       query: { organizationSlug: slug },
       headers: await headers(),
     });
-  } catch {
+  } catch (error) {
+    // Client-class API errors (not found, not a member) are the expected
+    // null cases. Server-class failures — database down, network failure —
+    // must not masquerade as "workspace doesn't exist": rethrow so the
+    // error boundary shows an honest failure instead of a lying 404.
+    const status = (error as { status?: number })?.status;
+    if (typeof status === "number" && status >= 500) {
+      throw error;
+    }
+    if (!(error instanceof Error) || typeof status !== "number") {
+      throw error;
+    }
     return null;
   }
 });

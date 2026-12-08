@@ -118,9 +118,8 @@ export function CreateWorkspaceForm() {
                     <FieldError errors={[fieldState.error]} />
                   ) : (
                     <FieldDescription>
-                      {typeof window !== "undefined"
-                        ? `${window.location.host}/${field.value || "acme"}`
-                        : `/${field.value || "acme"}`}
+                      The workspace&apos;s permanent URL: /
+                      {field.value || "acme"}
                     </FieldDescription>
                   )}
                 </Field>
