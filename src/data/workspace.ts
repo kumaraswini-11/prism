@@ -1,0 +1,49 @@
+import "server-only";
+
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+
+import { requireSession } from "@/data/auth";
+import { auth } from "@/lib/auth";
+
+// Resolve a workspace by URL slug with authorization in one step. The
+// plugin's getFullOrganization is session-scoped: a non-member gets nothing,
+// which is exactly the cross-tenant boundary we want — and it is enforced
+// here, centrally, never re-implemented per page.
+export const getWorkspaceBySlug = cache(async (slug: string) => {
+  try {
+    return await auth.api.getFullOrganization({
+      query: { organizationSlug: slug },
+      headers: await headers(),
+    });
+  } catch {
+    return null;
+  }
+});
+
+// Pages and actions under /[workspaceSlug] call exactly this. notFound rather
+// than a permission error: existence itself is not leaked to non-members.
+export async function requireWorkspaceAccess(slug: string) {
+  await requireSession();
+  const workspace = await getWorkspaceBySlug(slug);
+  if (!workspace) {
+    notFound();
+  }
+  return workspace;
+}
+
+// Where authentication lands after sign-in/sign-up: the user's first
+// workspace if one exists, onboarding otherwise. Centralized so the redirect
+// logic lives in exactly one place.
+export async function getWorkspaceDestination(): Promise<string> {
+  try {
+    const organizations = await auth.api.listOrganizations({
+      headers: await headers(),
+    });
+    const first = organizations[0];
+    return first ? `/${first.slug}` : "/onboarding";
+  } catch {
+    return "/onboarding";
+  }
+}

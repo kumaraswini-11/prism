@@ -8,6 +8,13 @@
       "when": 1796631507345,
       "tag": "0000_blushing_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796707003832,
+      "tag": "0001_same_masque",
+      "breakpoints": true
     }
   ]
 }

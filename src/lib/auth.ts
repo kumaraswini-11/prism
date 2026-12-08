@@ -1,10 +1,15 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
+import { organization } from "better-auth/plugins";
 
 import { db } from "@/db";
 import { env } from "@/env";
-import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import {
+  sendOrganizationInvitationEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/email";
 import { site } from "@/lib/site";
 
 export const auth = betterAuth({
@@ -79,7 +84,27 @@ export const auth = betterAuth({
 
   // nextCookies must be the last plugin — it makes cookie-setting work
   // inside server actions and route handlers.
-  plugins: [nextCookies()],
+  plugins: [
+    organization({
+      // Workspaces are organizations internally (blueprint Decision 2).
+      // Teams are first-class from day one — enabling them on the server
+      // here must be mirrored on organizationClient or the client API
+      // surface silently lacks team methods.
+      teams: { enabled: true },
+      async sendInvitationEmail(data) {
+        // Fire-and-forget like the other transactional email — invitation
+        // latency must not hold the inviter's response hostage.
+        const url = `${env.BETTER_AUTH_URL}/accept-invitation/${data.id}`;
+        void sendOrganizationInvitationEmail({
+          to: data.email,
+          url,
+          workspaceName: data.organization.name,
+          inviterName: data.inviter.user.name,
+        });
+      },
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

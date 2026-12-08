@@ -1,9 +1,13 @@
 "use client";
 
+import { organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 // No baseURL — the client defaults to the current origin, correct for the
-// single-deployment shape of this app.
-export const authClient = createAuthClient();
+// single-deployment shape of this app. Teams must be enabled here as well
+// as on the server plugin — the client API surface depends on it.
+export const authClient = createAuthClient({
+  plugins: [organizationClient({ teams: { enabled: true } })],
+});
 
-export const { signIn, signUp, signOut, useSession } = authClient;
+export const { signIn, signUp, signOut, useSession, organization } = authClient;

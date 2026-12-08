@@ -1,6 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import { Resend } from "resend";
 
+import { InvitationEmail } from "@/emails/invitation-email";
 import { ResetPasswordEmail } from "@/emails/reset-password-email";
 import { VerificationEmail } from "@/emails/verification-email";
 import { env } from "@/env";
@@ -61,5 +62,23 @@ export function sendPasswordResetEmail({
     to,
     subject: "Reset your password — Prism",
     react: createElement(ResetPasswordEmail, { url }),
+  });
+}
+
+export function sendOrganizationInvitationEmail({
+  to,
+  url,
+  workspaceName,
+  inviterName,
+}: {
+  to: string;
+  url: string;
+  workspaceName: string;
+  inviterName: string;
+}) {
+  return sendEmail({
+    to,
+    subject: `${inviterName} invited you to ${workspaceName} — Prism`,
+    react: createElement(InvitationEmail, { url, workspaceName, inviterName }),
   });
 }

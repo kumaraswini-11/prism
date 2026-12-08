@@ -1,0 +1,5 @@
+// Barrel — drizzle config, the db instance, and the auth adapter all resolve
+// the schema through this file. auth.ts is better-auth generated: never
+// hand-edit it; domain tables live in their own modules alongside.
+export * from "./audit";
+export * from "./auth";
