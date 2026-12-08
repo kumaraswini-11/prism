@@ -5,7 +5,6 @@ import { organization } from "better-auth/plugins";
 
 import { writeAuditEvent } from "@/data/audit";
 import { db } from "@/db";
-import { team } from "@/db/schema";
 import { env } from "@/env";
 import {
   sendOrganizationInvitationEmail,
@@ -94,19 +93,14 @@ export const auth = betterAuth({
       // surface silently lacks team methods.
       teams: { enabled: true },
       organizationHooks: {
-        // Every workspace starts with one default team (blueprint Decision
-        // 3) — small teams never see the complexity, large ones can add
-        // more. Written directly so no client/server API roundtrip exists
-        // inside the hook.
+        // Default teams need no manual creation here: the plugin itself
+        // auto-creates one (named after the organization) atomically with
+        // org creation and adds the creator as a member — verified
+        // empirically against production data (team and org share a
+        // creation second; the creator's team_member row follows one
+        // second later). Duplicating that in this hook produced exactly
+        // the double-team anomaly it was meant to prevent.
         afterCreateOrganization: async ({ organization: org, user }) => {
-          const now = new Date();
-          await db.insert(team).values({
-            id: crypto.randomUUID(),
-            name: "General",
-            organizationId: org.id,
-            createdAt: now,
-            updatedAt: now,
-          });
           await writeAuditEvent({
             organizationId: org.id,
             actorId: user.id,
