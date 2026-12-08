@@ -18,6 +18,7 @@ import {
   ItemTitle,
 } from "@/components/shadcn-ui/item";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
+import { getWorkspaceTeams } from "@/data/team";
 import {
   getPendingInvitations,
   requireWorkspaceAccess,
@@ -33,7 +34,11 @@ async function MembersSettings({
   // Suspense boundary, never in the prerendered shell.
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
-  const invitations = (await getPendingInvitations(workspace.id)).filter(
+  const [invitations, teams] = await Promise.all([
+    getPendingInvitations(workspace.id),
+    getWorkspaceTeams(workspace.id),
+  ]);
+  const pending = invitations.filter(
     (invitation) => invitation.status === "pending",
   );
 
@@ -58,11 +63,11 @@ async function MembersSettings({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <InviteMemberForm organizationId={workspace.id} />
+          <InviteMemberForm organizationId={workspace.id} teams={teams} />
         </CardContent>
       </Card>
 
-      {invitations.length > 0 ? (
+      {pending.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle role="heading" aria-level={2}>
@@ -74,7 +79,7 @@ async function MembersSettings({
           </CardHeader>
           <CardContent>
             <ItemGroup>
-              {invitations.map((invitation) => (
+              {pending.map((invitation) => (
                 <Item key={invitation.id} size="sm">
                   <ItemMedia>
                     <GenericAvatar name={invitation.email} />

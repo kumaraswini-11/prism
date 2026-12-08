@@ -162,7 +162,14 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  // Render-time mobile branching must not come from context: the provider
+  // lives in the prerendered shell, so its value can flip before a streamed
+  // Suspense boundary hydrates — rendering the Sheet over server-rendered
+  // desktop markup is a hydration mismatch. The direct hook is
+  // useSyncExternalStore-based, so every hydration pass (even a late one)
+  // renders the server value first and flips only after mounting.
+  const { state, openMobile, setOpenMobile } = useSidebar();
+  const isMobile = useIsMobile();
 
   if (collapsible === "none") {
     return (
@@ -509,7 +516,9 @@ function SidebarMenuButton({
     isActive?: boolean;
     tooltip?: string | React.ComponentProps<typeof TooltipContent>;
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const { isMobile, state } = useSidebar();
+  const { state } = useSidebar();
+  // Direct hook, not context — same streamed-hydration reason as Sidebar.
+  const isMobile = useIsMobile();
   const comp = useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(

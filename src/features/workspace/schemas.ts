@@ -42,6 +42,10 @@ export type CreateWorkspaceValues = z.infer<typeof createWorkspaceSchema>;
 export const inviteMemberSchema = z.object({
   email: z.email("Enter a valid email address"),
   role: z.enum(["member", "admin"]),
+  // The team the invitee lands in on acceptance. Optional in the schema
+  // because a workspace with zero teams must still be able to invite —
+  // the plugin treats a missing teamId as "no team yet".
+  teamId: z.string().optional(),
 });
 
 export type InviteMemberValues = z.infer<typeof inviteMemberSchema>;

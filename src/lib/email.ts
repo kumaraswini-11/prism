@@ -29,12 +29,22 @@ export async function sendEmail({
     );
     return;
   }
-  await resend.emails.send({
+  // The Resend SDK reports API failures in its return value — it does not
+  // throw. A rejected send (unverified domain, recipient outside the testing
+  // domain's allowlist, bad key) must be visible server-side; sending stays
+  // fire-and-forget because the triggering record (invitation, reset token)
+  // is valid regardless of delivery.
+  const { error } = await resend.emails.send({
     from: env.EMAIL_FROM,
     to,
     subject,
     react,
   });
+  if (error) {
+    console.error(
+      `[email] Resend rejected "${subject}" to ${to}: ${error.name} — ${error.message}`,
+    );
+  }
 }
 
 export function sendVerificationEmail({
