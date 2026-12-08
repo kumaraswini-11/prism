@@ -19,7 +19,7 @@ Implement production-grade core authentication (credentials + Google OAuth, sign
 
 **better-auth (installation/integrations/adapters docs + 4 installed skills):**
 
-1. **Drizzle adapter import drift:** skills say `better-auth/adapters/drizzle`; *current* docs use separate package `@better-auth/drizzle-adapter` — resolved empirically against the installed version at implementation time.
+1. **Drizzle adapter import drift:** skills say `better-auth/adapters/drizzle`; _current_ docs use separate package `@better-auth/drizzle-adapter` — resolved empirically against the installed version at implementation time.
 2. **`nextCookies()` must be the last plugin** — required for cookie-setting in server actions.
 3. **Serverless email sending needs `advanced.backgroundTasks.handler`** (waitUntil pattern) so emails aren't killed when responses complete.
 4. **Security defaults adopted:** `revokeSessionsOnPasswordReset`, rate limiting, `trustedOrigins`, scrypt hashing (default, zero deps), single-use 1h reset tokens, password min 8 matching our zod schema exactly.
@@ -31,7 +31,7 @@ Implement production-grade core authentication (credentials + Google OAuth, sign
 8. **Your instinct on email separation is correct — two independent confirmations:**
 
 - React Email's own convention is a dedicated top-level `emails/` directory (the `email dev` preview server watches exactly that path)
-- Emails are cross-domain infrastructure — auth today, invitations/notifications/digests tomorrow. The feature-folder rule governs domain *UI compositions*; templates are a separate technical artifact (rendered server-side to HTML strings, never part of the app component tree)
+- Emails are cross-domain infrastructure — auth today, invitations/notifications/digests tomorrow. The feature-folder rule governs domain _UI compositions_; templates are a separate technical artifact (rendered server-side to HTML strings, never part of the app component tree)
 - **Decision: `src/emails/` as shared email root** (src-layout consistent, `--dir` flag handles the preview server), with a shared layout component carrying Prism branding so every future template inherits it.
 
 1. Docs import components from the `react-email` umbrella package — exact package layout (`react-email` vs `@react-email/components`) verified empirically at install.

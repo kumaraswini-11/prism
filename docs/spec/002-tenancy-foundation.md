@@ -23,12 +23,12 @@ From bundled Next.js 16.5 docs (`node_modules/next/dist/docs/`):
 
 ## Movement 0 — close authentication completely
 
-| # | Task | Notes |
-| --- | --- | --- |
-| 0.1 | Resolve port 3000 conflict | stale process occupies it; dev must match `BETTER_AUTH_URL` |
-| 0.2 | Email-loop verification in browser | sign up with a real user-controlled email → verification arrives → forgot/reset loop → sign in with new password |
-| 0.3 | Google OAuth credentials | USER GATE: Google Cloud console values into `.env`; redirect URI `{BETTER_AUTH_URL}/api/auth/callback/google` |
-| 0.4 | Commit `docs/blueprint.md` + `docs/spec/` | documentation versions with the code it governs |
+| #   | Task                                      | Notes                                                                                                            |
+| --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 0.1 | Resolve port 3000 conflict                | stale process occupies it; dev must match `BETTER_AUTH_URL`                                                      |
+| 0.2 | Email-loop verification in browser        | sign up with a real user-controlled email → verification arrives → forgot/reset loop → sign in with new password |
+| 0.3 | Google OAuth credentials                  | USER GATE: Google Cloud console values into `.env`; redirect URI `{BETTER_AUTH_URL}/api/auth/callback/google`    |
+| 0.4 | Commit `docs/blueprint.md` + `docs/spec/` | documentation versions with the code it governs                                                                  |
 
 ## Movement 1 — architecture lock
 
@@ -71,7 +71,7 @@ Deep R&D completed; the plugin provides more than the plan assumed. Confirmed fa
 
 ### 2.3b Auth-flow integration (audit-found gap — do not skip)
 
-Tenancy changes where authentication *lands*. Update:
+Tenancy changes where authentication _lands_. Update:
 
 - sign-in/sign-up success destination: active workspace if one exists, else `/onboarding` — not `/`.
 - root `/` page: signed-in → redirect to active workspace; signed-out → `/sign-in` (replaces the interim session-aware home; the sign-out button moves into the workspace interior).
@@ -95,7 +95,7 @@ app/(auth)/accept-invitation/[invitationId]/page.tsx
 
 1. signed-in user, matching invitation email → accept → land in workspace;
 2. no account / not signed in → redirect to sign-up/sign-in with the invitation carried through (return URL), resume acceptance after auth;
-3. signed in as a *different* email than invited → honest state: explain, offer sign-out-and-continue — never silently join the wrong identity.
+3. signed in as a _different_ email than invited → honest state: explain, offer sign-out-and-continue — never silently join the wrong identity.
 
 Verify in 2.1 what the org plugin's acceptance API enforces natively (email match, expiry, revocation) before designing the branches — build only the gap.
 

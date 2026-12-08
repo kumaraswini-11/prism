@@ -2062,18 +2062,18 @@ Production configuration should eventually include:
 
 Initial roles:
 
-| Capability | Owner | Admin | Member | Viewer/Guest |
-| --- | :---: | :---: | :---: | :---: |
-| View permitted work | yes | yes | yes | yes |
-| Create/edit assigned work | yes | yes | yes | no/limited |
-| Comment | yes | yes | yes | configurable |
-| Manage issues broadly | yes | yes | limited | no |
-| Manage projects | yes | yes | configurable | no |
-| Manage teams/workflow | yes | yes | no | no |
-| Invite/manage members | yes | yes | no | no |
-| Manage integrations | yes | yes | no | no |
-| Billing/security settings | yes | limited/no | no | no |
-| Delete/transfer workspace | yes | no | no | no |
+| Capability                | Owner |   Admin    |    Member    | Viewer/Guest |
+| ------------------------- | :---: | :--------: | :----------: | :----------: |
+| View permitted work       |  yes  |    yes     |     yes      |     yes      |
+| Create/edit assigned work |  yes  |    yes     |     yes      |  no/limited  |
+| Comment                   |  yes  |    yes     |     yes      | configurable |
+| Manage issues broadly     |  yes  |    yes     |   limited    |      no      |
+| Manage projects           |  yes  |    yes     | configurable |      no      |
+| Manage teams/workflow     |  yes  |    yes     |      no      |      no      |
+| Invite/manage members     |  yes  |    yes     |      no      |      no      |
+| Manage integrations       |  yes  |    yes     |      no      |      no      |
+| Billing/security settings |  yes  | limited/no |      no      |      no      |
+| Delete/transfer workspace |  yes  |     no     |      no      |      no      |
 
 Future expansion:
 
@@ -3016,34 +3016,34 @@ Tenant isolation, auditability, testing, accessibility, observability, and relia
 
 ## 19.1 Coverage audit
 
-| Area | Covered | Notes |
-| --- | :---: | --- |
-| Authentication | yes | core now, MFA/SSO later |
-| Workspace/tenancy | yes | Better Auth organizations |
-| Teams | yes | first-class architectural decision |
-| Roles/RBAC | yes | base roles now, custom enterprise roles later |
-| Projects | yes | outcome-oriented containers |
-| Issues | yes | core work object fully defined |
-| Workflow states | yes | team-owned customizable workflows |
-| Cycles | yes | phase 4 |
-| Triage | yes | phase 4 |
-| Views | yes | list/board/calendar/timeline/backlog/workload |
-| Comments/activity | yes | foundational collaboration |
-| Notifications | yes | event-driven phase 5 |
-| Forms/intake | yes | phase 5 |
-| Automation | yes | phase 5 |
-| Reporting/dashboards | yes | phase 6 |
-| Goals/portfolios | yes | phase 6 |
-| Integrations | yes | phase 7 |
-| API/webhooks | yes | phase 7 |
-| Billing/enterprise | yes | phase 8 |
-| AI | yes | optional phase 9+ |
-| MCP/external AI tools | yes | optional future expansion |
-| Accessibility | yes | WCAG 2.2 AA target |
-| Testing/CI | yes | quality gates defined |
-| Observability/operations | yes | production operations included |
-| Mobile/offline | partial | parking lot, not core |
-| Docs/whiteboards/chat | partial | expansion modules, not initial core |
+| Area                     | Covered | Notes                                         |
+| ------------------------ | :-----: | --------------------------------------------- |
+| Authentication           |   yes   | core now, MFA/SSO later                       |
+| Workspace/tenancy        |   yes   | Better Auth organizations                     |
+| Teams                    |   yes   | first-class architectural decision            |
+| Roles/RBAC               |   yes   | base roles now, custom enterprise roles later |
+| Projects                 |   yes   | outcome-oriented containers                   |
+| Issues                   |   yes   | core work object fully defined                |
+| Workflow states          |   yes   | team-owned customizable workflows             |
+| Cycles                   |   yes   | phase 4                                       |
+| Triage                   |   yes   | phase 4                                       |
+| Views                    |   yes   | list/board/calendar/timeline/backlog/workload |
+| Comments/activity        |   yes   | foundational collaboration                    |
+| Notifications            |   yes   | event-driven phase 5                          |
+| Forms/intake             |   yes   | phase 5                                       |
+| Automation               |   yes   | phase 5                                       |
+| Reporting/dashboards     |   yes   | phase 6                                       |
+| Goals/portfolios         |   yes   | phase 6                                       |
+| Integrations             |   yes   | phase 7                                       |
+| API/webhooks             |   yes   | phase 7                                       |
+| Billing/enterprise       |   yes   | phase 8                                       |
+| AI                       |   yes   | optional phase 9+                             |
+| MCP/external AI tools    |   yes   | optional future expansion                     |
+| Accessibility            |   yes   | WCAG 2.2 AA target                            |
+| Testing/CI               |   yes   | quality gates defined                         |
+| Observability/operations |   yes   | production operations included                |
+| Mobile/offline           | partial | parking lot, not core                         |
+| Docs/whiteboards/chat    | partial | expansion modules, not initial core           |
 
 ## 19.2 Main risks
 

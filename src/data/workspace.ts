@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Route } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -36,13 +37,15 @@ export async function requireWorkspaceAccess(slug: string) {
 // Where authentication lands after sign-in/sign-up: the user's first
 // workspace if one exists, onboarding otherwise. Centralized so the redirect
 // logic lives in exactly one place.
-export async function getWorkspaceDestination(): Promise<string> {
+export async function getWorkspaceDestination(): Promise<Route> {
   try {
     const organizations = await auth.api.listOrganizations({
       headers: await headers(),
     });
     const first = organizations[0];
-    return first ? `/${first.slug}` : "/onboarding";
+    // The dynamic workspace route makes `/${string}` a valid Route under
+    // typedRoutes — the cast is the documented narrowing, not a dodge.
+    return first ? (`/${first.slug}` as Route) : "/onboarding";
   } catch {
     return "/onboarding";
   }
