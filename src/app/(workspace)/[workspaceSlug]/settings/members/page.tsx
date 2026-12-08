@@ -7,7 +7,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import {
+  getPendingInvitations,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
 
 async function MembersSettings({
@@ -19,6 +22,9 @@ async function MembersSettings({
   // Suspense boundary, never in the prerendered shell.
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
+  const invitations = (await getPendingInvitations(workspace.id)).filter(
+    (invitation) => invitation.status === "pending",
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -40,6 +46,32 @@ async function MembersSettings({
           <InviteMemberForm organizationId={workspace.id} />
         </CardContent>
       </Card>
+
+      {invitations.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending invitations</CardTitle>
+            <CardDescription>
+              Sent but not yet accepted — links expire 48 hours after sending.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex flex-col divide-y">
+              {invitations.map((invitation) => (
+                <li
+                  key={invitation.id}
+                  className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
+                >
+                  <span className="text-sm">{invitation.email}</span>
+                  <span className="text-xs text-muted-foreground capitalize">
+                    {invitation.role} — pending
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

@@ -45,6 +45,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@react-email/ui": "6.11.18",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "^26",
     "@types/react": "^19.3.3",

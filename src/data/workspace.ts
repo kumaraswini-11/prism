@@ -48,6 +48,30 @@ export async function requireWorkspaceAccess(slug: string) {
 // Where authentication lands after sign-in/sign-up: the user's first
 // workspace if one exists, onboarding otherwise. Centralized so the redirect
 // logic lives in exactly one place.
+// Pending invitations for the members settings — session-scoped server-side,
+// so permission enforcement stays plugin-native.
+export const getPendingInvitations = cache(async (organizationId: string) => {
+  try {
+    return await auth.api.listInvitations({
+      query: { organizationId },
+      headers: await headers(),
+    });
+  } catch {
+    return [];
+  }
+});
+
+// All workspaces the current user belongs to — feeds the switcher.
+export const getUserWorkspaces = cache(async () => {
+  try {
+    return await auth.api.listOrganizations({
+      headers: await headers(),
+    });
+  } catch {
+    return [];
+  }
+});
+
 export async function getWorkspaceDestination(): Promise<Route> {
   try {
     const organizations = await auth.api.listOrganizations({

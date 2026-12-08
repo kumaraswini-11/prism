@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { buttonVariants } from "@/components/shadcn-ui/button";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import { getUserWorkspaces, requireWorkspaceAccess } from "@/data/workspace";
+import { WorkspaceSwitcher } from "@/features/workspace/components/workspace-switcher";
 
 // cacheComponents: request-time access lives inside Suspense — the shell
 // prerenders, the workspace content streams in.
@@ -15,13 +16,24 @@ async function WorkspaceHome({
   // Suspense boundary, never in the prerendered shell.
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
+  const workspaces = await getUserWorkspaces();
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">
           {workspace.name}
         </h1>
+        <WorkspaceSwitcher
+          workspaces={workspaces.map(({ id, name, slug: s }) => ({
+            id,
+            name,
+            slug: s,
+          }))}
+          currentSlug={slug}
+        />
+      </div>
+      <div>
         <p className="text-sm text-muted-foreground">
           {workspace.members.length}{" "}
           {workspace.members.length === 1 ? "member" : "members"}

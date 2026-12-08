@@ -116,6 +116,35 @@ export const auth = betterAuth({
             metadata: { name: org.name, slug: org.slug },
           });
         },
+        afterCreateInvitation: async ({ invitation, inviter }) => {
+          await writeAuditEvent({
+            organizationId: invitation.organizationId,
+            actorId: inviter.user.id,
+            action: "member.invited",
+            entityType: "invitation",
+            entityId: invitation.id,
+            metadata: { email: invitation.email, role: invitation.role },
+          });
+        },
+        afterAcceptInvitation: async ({ invitation, user }) => {
+          await writeAuditEvent({
+            organizationId: invitation.organizationId,
+            actorId: user.id,
+            action: "member.joined",
+            entityType: "invitation",
+            entityId: invitation.id,
+            metadata: { email: invitation.email },
+          });
+        },
+        afterRemoveMember: async ({ member, user }) => {
+          await writeAuditEvent({
+            organizationId: member.organizationId,
+            actorId: user.id,
+            action: "member.removed",
+            entityType: "member",
+            entityId: member.id,
+          });
+        },
       },
       async sendInvitationEmail(data) {
         // Fire-and-forget like the other transactional email — invitation
