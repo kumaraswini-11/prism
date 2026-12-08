@@ -1,16 +1,18 @@
 "use client";
 
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
-import { Button } from "@/components/shadcn-ui/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/shadcn-ui/popover";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/shadcn-ui/dropdown-menu";
 import { organization } from "@/lib/auth-client";
+import { getInitials } from "@/lib/utils";
 
 type WorkspaceSummary = {
   id: string;
@@ -18,9 +20,11 @@ type WorkspaceSummary = {
   slug: string;
 };
 
-// Switching does two things: navigate to the workspace's URL — the URL is
-// the workspace context in this architecture — and persist the choice as
-// the active organization so `/` dispatches correctly next time.
+// Lives in the sidebar header — the Slack/Notion/Linear pattern where
+// workspace identity and switching anchor the shell. Switching does two
+// things: navigate to the workspace's URL — the URL is the workspace
+// context in this architecture — and persist the choice as the active
+// organization so `/` dispatches correctly next time.
 export function WorkspaceSwitcher({
   workspaces,
   currentSlug,
@@ -29,60 +33,68 @@ export function WorkspaceSwitcher({
   currentSlug: string;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const current = workspaces.find((w) => w.slug === currentSlug);
 
-  async function switchTo(slug: string) {
-    setOpen(false);
+  function switchTo(slug: string) {
     if (slug === currentSlug) {
       return;
     }
     const target = workspaces.find((w) => w.slug === slug);
     if (target) {
-      await organization.setActive({ organizationId: target.id });
+      // Not awaited: navigation is what the user perceives — persistence
+      // catches up in the background. Nothing in the interior reads
+      // activeOrg; only the root dispatcher does, on the next visit to `/`.
+      void organization.setActive({ organizationId: target.id });
     }
     router.push(`/${slug}` as Parameters<typeof router.push>[0]);
-    router.refresh();
-  }
-
-  if (workspaces.length === 0) {
-    return null;
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            aria-label="Switch workspace"
-            aria-expanded={open}
-          />
-        }
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-hidden group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Switch workspace"
       >
-        <span className="max-w-40 truncate">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-muted text-10 font-semibold uppercase group-data-[collapsible=icon]:size-7">
+          {getInitials(current?.name ?? "?")}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold group-data-[collapsible=icon]:hidden">
           {current?.name ?? "Select workspace"}
         </span>
-        <ChevronsUpDown className="text-muted-foreground" aria-hidden />
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-1">
-        <ul className="flex flex-col">
-          {workspaces.map((workspace) => (
-            <li key={workspace.id}>
-              <button
-                type="button"
-                onClick={() => switchTo(workspace.slug)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-              >
-                <span className="truncate">{workspace.name}</span>
-                {workspace.slug === currentSlug ? (
-                  <Check className="size-4 shrink-0" aria-hidden />
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
+        <ChevronsUpDown
+          className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
+          aria-hidden
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="w-64"
+      >
+        {workspaces.map((workspace) => (
+          <DropdownMenuItem
+            key={workspace.id}
+            onClick={() => switchTo(workspace.slug)}
+          >
+            <span className="flex size-5 shrink-0 items-center justify-center rounded border bg-muted text-10 font-semibold uppercase">
+              {getInitials(workspace.name)}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+            {workspace.slug === currentSlug ? (
+              <Check className="size-4 shrink-0" aria-hidden />
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          render={<Link href="/onboarding" />}
+          className="text-muted-foreground"
+        >
+          <Plus className="size-4" aria-hidden />
+          New workspace
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

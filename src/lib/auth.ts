@@ -13,6 +13,20 @@ import {
 } from "@/lib/email";
 import { site } from "@/lib/site";
 
+// Audit is observability, never a gate: a failure to write an event must
+// not fail the user-facing operation that produced it. The plugin awaits
+// these hooks, so an unguarded throw here surfaces as a broken invite or
+// removal even though the operation itself already succeeded.
+async function writeAuditEventSafely(
+  event: Parameters<typeof writeAuditEvent>[0],
+) {
+  try {
+    await writeAuditEvent(event);
+  } catch (error) {
+    console.error("[audit] failed to write event", event.action, error);
+  }
+}
+
 export const auth = betterAuth({
   appName: site.name,
   database: drizzleAdapter(db, { provider: "pg" }),
@@ -101,7 +115,7 @@ export const auth = betterAuth({
         // second later). Duplicating that in this hook produced exactly
         // the double-team anomaly it was meant to prevent.
         afterCreateOrganization: async ({ organization: org, user }) => {
-          await writeAuditEvent({
+          await writeAuditEventSafely({
             organizationId: org.id,
             actorId: user.id,
             action: "workspace.created",
@@ -111,9 +125,13 @@ export const auth = betterAuth({
           });
         },
         afterCreateInvitation: async ({ invitation, inviter }) => {
-          await writeAuditEvent({
+          await writeAuditEventSafely({
             organizationId: invitation.organizationId,
-            actorId: inviter.user.id,
+            // inviter IS the session user object here — unlike
+            // sendInvitationEmail, where inviter is the member record with
+            // a nested user. Verified against the installed plugin's
+            // dist; the shapes genuinely differ between the two hooks.
+            actorId: inviter.id,
             action: "member.invited",
             entityType: "invitation",
             entityId: invitation.id,
@@ -121,7 +139,7 @@ export const auth = betterAuth({
           });
         },
         afterAcceptInvitation: async ({ invitation, user }) => {
-          await writeAuditEvent({
+          await writeAuditEventSafely({
             organizationId: invitation.organizationId,
             actorId: user.id,
             action: "member.joined",
@@ -131,8 +149,11 @@ export const auth = betterAuth({
           });
         },
         afterRemoveMember: async ({ member, user }) => {
-          await writeAuditEvent({
+          await writeAuditEventSafely({
             organizationId: member.organizationId,
+            // The payload's user is the member being removed — the plugin
+            // does not pass the actor who initiated the removal. Correct
+            // for self-removal (leave), approximate for admin removals.
             actorId: user.id,
             action: "member.removed",
             entityType: "member",

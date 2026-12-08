@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getSession } from "@/data/auth";
 import { AcceptInvitationCard } from "@/features/workspace/components/accept-invitation-card";
 import { site } from "@/lib/site";
@@ -30,7 +31,13 @@ export default function AcceptInvitationPage({
 }) {
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          // Card-shaped so the layout does not jump when the real card
+          // streams in.
+          <Skeleton className="h-64 w-full max-w-md rounded-xl" aria-hidden />
+        }
+      >
         <Gate params={params} />
       </Suspense>
     </main>

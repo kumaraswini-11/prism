@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { GenericAvatar } from "@/components/generic-avatar";
 import {
   Card,
   CardContent,
@@ -7,6 +8,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@/components/shadcn-ui/item";
+import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import {
   getPendingInvitations,
   requireWorkspaceAccess,
@@ -37,9 +48,13 @@ async function MembersSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle>Invite a teammate</CardTitle>
+          <CardTitle role="heading" aria-level={2}>
+            Invite a teammate
+          </CardTitle>
           <CardDescription>
-            They receive an email with a link that expires in 48 hours.
+            Members can view and join all teams, projects and tasks in this
+            workspace. They receive an email with a link that expires in 48
+            hours.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -50,56 +65,84 @@ async function MembersSettings({
       {invitations.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>Pending invitations</CardTitle>
+            <CardTitle role="heading" aria-level={2}>
+              Pending invitations
+            </CardTitle>
             <CardDescription>
               Sent but not yet accepted — links expire 48 hours after sending.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="flex flex-col divide-y">
+            <ItemGroup>
               {invitations.map((invitation) => (
-                <li
-                  key={invitation.id}
-                  className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
-                >
-                  <span className="text-sm">{invitation.email}</span>
-                  <span className="text-xs text-muted-foreground capitalize">
-                    {invitation.role} — pending
-                  </span>
-                </li>
+                <Item key={invitation.id} size="sm">
+                  <ItemMedia>
+                    <GenericAvatar name={invitation.email} />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle className="truncate">
+                      {invitation.email}
+                    </ItemTitle>
+                  </ItemContent>
+                  <ItemActions>
+                    <span className="text-xs text-muted-foreground capitalize">
+                      {invitation.role} — pending
+                    </span>
+                  </ItemActions>
+                </Item>
               ))}
-            </ul>
+            </ItemGroup>
           </CardContent>
         </Card>
       ) : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>Members</CardTitle>
+          <CardTitle role="heading" aria-level={2}>
+            Members
+          </CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="flex flex-col divide-y">
+          <ItemGroup>
             {workspace.members.map((member) => (
-              <li
-                key={member.id}
-                className="flex items-center justify-between py-3 first:pt-0 last:pb-0"
-              >
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">
+              <Item key={member.id} size="sm">
+                <ItemMedia>
+                  <GenericAvatar
+                    name={member.user?.name ?? member.userId}
+                    src={member.user?.image ?? undefined}
+                  />
+                </ItemMedia>
+                <ItemContent>
+                  <ItemTitle className="truncate">
                     {member.user?.name ?? member.userId}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
+                  </ItemTitle>
+                  <ItemDescription className="truncate">
                     {member.user?.email}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground capitalize">
+                    {member.role}
                   </span>
-                </div>
-                <span className="text-xs text-muted-foreground capitalize">
-                  {member.role}
-                </span>
-              </li>
+                </ItemActions>
+              </Item>
             ))}
-          </ul>
+          </ItemGroup>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function MembersSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-hidden>
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <Skeleton className="h-40 rounded-xl" />
+      <Skeleton className="h-40 rounded-xl" />
     </div>
   );
 }
@@ -110,10 +153,10 @@ export default function MembersPage({
   params: Promise<{ workspaceSlug: string }>;
 }) {
   return (
-    <main className="mx-auto w-full max-w-3xl p-6">
-      <Suspense fallback={null}>
+    <div className="mx-auto w-full max-w-3xl">
+      <Suspense fallback={<MembersSkeleton />}>
         <MembersSettings params={params} />
       </Suspense>
-    </main>
+    </div>
   );
 }

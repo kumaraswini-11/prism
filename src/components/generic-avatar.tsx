@@ -31,7 +31,7 @@ export function GenericAvatar({
       {src ? <AvatarImage src={src} alt={name} /> : null}
       <AvatarFallback
         className={cn(
-          "bg-muted text-10 font-semibold uppercase",
+          "bg-muted text-10! font-semibold uppercase",
           fallbackClassName,
         )}
       >

@@ -1,11 +1,14 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import type { Route } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { requireSession } from "@/data/auth";
+import { db } from "@/db";
+import { team } from "@/db/schema";
 import { auth } from "@/lib/auth";
 
 // Resolve a workspace by URL slug with authorization in one step. The
@@ -85,3 +88,18 @@ export async function getWorkspaceDestination(): Promise<Route> {
     return "/onboarding";
   }
 }
+
+// Teams of a workspace — direct typed read. The plugin owns team writes;
+// reading for display after requireWorkspaceAccess has established
+// membership needs no second authorization pass.
+export const getWorkspaceTeams = cache(async (organizationId: string) => {
+  return db
+    .select({
+      id: team.id,
+      name: team.name,
+      memberCount: team.memberCount,
+    })
+    .from(team)
+    .where(eq(team.organizationId, organizationId))
+    .orderBy(team.createdAt);
+});
