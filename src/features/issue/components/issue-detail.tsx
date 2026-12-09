@@ -31,11 +31,14 @@ import {
 } from "@/components/shadcn-ui/select";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import {
-  PRIORITY_LABELS,
-  PriorityIcon,
+  PRIORITY_OPTIONS,
+  PrioritySelectItems,
 } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
-import { ESTIMATE_SCALE } from "@/features/issue/schemas";
+import {
+  ESTIMATE_OPTIONS,
+  EstimateSelectItems,
+} from "@/features/issue/estimates";
 import { LabelChip } from "@/features/label/components/label-chip";
 
 // The shapes crossing the server/client boundary — narrow DTOs, never
@@ -168,14 +171,7 @@ export function IssueDetail({
     { value: "", label: "No project" },
     ...projects.map((p) => ({ value: p.id, label: p.name })),
   ];
-  const priorityItems = [0, 1, 2, 3, 4].map((p) => ({
-    value: String(p),
-    label: PRIORITY_LABELS[p] ?? "No priority",
-  }));
-  const estimateItems = [
-    { value: "", label: "No estimate" },
-    ...ESTIMATE_SCALE.map((e) => ({ value: String(e), label: `${e} points` })),
-  ];
+  const estimateItems = ESTIMATE_OPTIONS;
 
   return (
     <div className="flex flex-1 flex-col gap-6 py-2 lg:flex-row lg:items-start">
@@ -254,7 +250,7 @@ export function IssueDetail({
 
         <PropertyRow label="Priority">
           <Select
-            items={priorityItems}
+            items={PRIORITY_OPTIONS}
             value={String(issue.priority)}
             onValueChange={(value) => update({ priority: Number(value) })}
             disabled={isPending}
@@ -263,14 +259,7 @@ export function IssueDetail({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[0, 1, 2, 3, 4].map((p) => (
-                <SelectItem key={p} value={String(p)}>
-                  <span className="flex items-center gap-2">
-                    <PriorityIcon priority={p} />
-                    {PRIORITY_LABELS[p]}
-                  </span>
-                </SelectItem>
-              ))}
+              <PrioritySelectItems />
             </SelectContent>
           </Select>
         </PropertyRow>
@@ -316,12 +305,7 @@ export function IssueDetail({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">No estimate</SelectItem>
-              {ESTIMATE_SCALE.map((points) => (
-                <SelectItem key={points} value={String(points)}>
-                  {points} points
-                </SelectItem>
-              ))}
+              <EstimateSelectItems />
             </SelectContent>
           </Select>
         </PropertyRow>

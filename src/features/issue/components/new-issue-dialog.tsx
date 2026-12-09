@@ -25,8 +25,8 @@ import {
 } from "@/components/shadcn-ui/select";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import {
-  PRIORITY_LABELS,
-  PriorityIcon,
+  PRIORITY_OPTIONS,
+  PrioritySelectItems,
 } from "@/features/issue/components/priority-icon";
 import {
   type CreateIssueValues,
@@ -105,10 +105,6 @@ export function NewIssueDialog({
       label: member.name,
     })),
   ];
-  const priorityItems = [0, 1, 2, 3, 4].map((p) => ({
-    value: String(p),
-    label: PRIORITY_LABELS[p] ?? "No priority",
-  }));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -191,7 +187,7 @@ export function NewIssueDialog({
               control={form.control}
               render={({ field }) => (
                 <Select
-                  items={priorityItems}
+                  items={PRIORITY_OPTIONS}
                   value={String(field.value ?? 0)}
                   onValueChange={(value) => field.onChange(Number(value))}
                 >
@@ -203,14 +199,7 @@ export function NewIssueDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {[0, 1, 2, 3, 4].map((p) => (
-                      <SelectItem key={p} value={String(p)}>
-                        <span className="flex items-center gap-2">
-                          <PriorityIcon priority={p} />
-                          {PRIORITY_LABELS[p]}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    <PrioritySelectItems />
                   </SelectContent>
                 </Select>
               )}
