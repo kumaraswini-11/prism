@@ -17,3 +17,15 @@ export function getInitials(name: string): string {
     .map((word) => word[0])
     .join("");
 }
+
+// The one short-date rendering for date-only strings ("2026-01-30") —
+// "Jan 30". The T00:00:00 anchor is load-bearing: a bare `new Date(text)`
+// parses date-only strings as UTC midnight, which renders as the previous
+// day in negative-offset timezones. Anchoring to local noon-of-midnight
+// keeps the rendered day the stored day everywhere.
+export function formatDateShort(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}

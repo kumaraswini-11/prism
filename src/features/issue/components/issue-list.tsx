@@ -1,4 +1,4 @@
-import { Inbox } from "lucide-react";
+import { Inbox, ListFilter } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
@@ -8,15 +8,12 @@ import { CATEGORY_ORDER } from "@/data/workflow";
 import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { LabelBadge } from "@/features/label/components/label-badge";
+import { formatDateShort } from "@/lib/utils";
 
 type IssueRow = Awaited<ReturnType<typeof getTeamIssues>>[number];
 
 function dueDateLabel(dueDate: string | null): string | null {
-  if (!dueDate) {
-    return null;
-  }
-  const date = new Date(`${dueDate}T00:00:00`);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return dueDate ? formatDateShort(dueDate) : null;
 }
 
 // The dense row is the unit of work scanning: priority, state, identifier,
@@ -74,12 +71,22 @@ function IssueListRow({ issue, href }: { issue: IssueRow; href: string }) {
 export function IssueList({
   issues,
   workspaceSlug,
+  filtered = false,
 }: {
   issues: IssueRow[];
   workspaceSlug: string;
+  filtered?: boolean;
 }) {
   if (issues.length === 0) {
-    return (
+    // Honesty in emptiness: a filtered void is not the same fact as an
+    // empty team — the copy must say which one the user is looking at.
+    return filtered ? (
+      <EmptyState
+        icon={ListFilter}
+        title="No issues match these filters"
+        description="Try widening the selection or clearing a filter — the combination is too narrow."
+      />
+    ) : (
       <EmptyState
         icon={Inbox}
         title="No issues yet"
