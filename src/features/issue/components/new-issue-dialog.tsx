@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { createIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -124,27 +125,16 @@ export function NewIssueDialog({
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
         >
-          <Controller
-            name="title"
+          <FormField
             control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid || undefined}>
-                <FieldLabel htmlFor="issue-title" className="sr-only">
-                  Issue title
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="issue-title"
-                  placeholder="Issue title"
-                  aria-invalid={fieldState.invalid}
-                  autoFocus
-                />
-                {fieldState.invalid ? (
-                  <FieldError errors={[fieldState.error]} />
-                ) : null}
-              </Field>
+            name="title"
+            label="Issue title"
+            labelSrOnly
+          >
+            {(field) => (
+              <Input {...field} placeholder="Issue title" autoFocus />
             )}
-          />
+          </FormField>
           <Controller
             name="description"
             control={form.control}

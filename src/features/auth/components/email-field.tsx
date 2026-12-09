@@ -2,7 +2,8 @@
 
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 
-import { AuthFormField } from "./auth-form-field";
+import { FormField } from "@/components/form-field";
+
 import { AuthInput } from "./auth-input";
 
 // Shared email field — generic over any form shape with an email, so one
@@ -18,7 +19,7 @@ export function EmailField<T extends FieldValues & { email: string }>({
   autoComplete?: "email" | "username";
 }) {
   return (
-    <AuthFormField
+    <FormField
       control={control}
       // TypeScript cannot reduce RHF's recursive FieldPath<T> for an
       // unresolved generic, even though the constraint guarantees it —
@@ -38,6 +39,6 @@ export function EmailField<T extends FieldValues & { email: string }>({
           placeholder="you@company.com"
         />
       )}
-    </AuthFormField>
+    </FormField>
   );
 }

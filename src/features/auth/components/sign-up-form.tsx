@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
@@ -15,7 +16,6 @@ import {
   CardTitle,
 } from "@/components/shadcn-ui/card";
 import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
-import { AuthFormField } from "@/features/auth/components/auth-form-field";
 import { AuthInput } from "@/features/auth/components/auth-input";
 import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
@@ -60,7 +60,7 @@ export function SignUpForm() {
         <OAuthButtons />
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
-            <AuthFormField control={form.control} name="name" label="Full name">
+            <FormField control={form.control} name="name" label="Full name">
               {(field) => (
                 <AuthInput
                   {...field}
@@ -70,9 +70,9 @@ export function SignUpForm() {
                   placeholder="Alex Rivera"
                 />
               )}
-            </AuthFormField>
+            </FormField>
             <EmailField control={form.control} label="Work email" />
-            <AuthFormField
+            <FormField
               control={form.control}
               name="password"
               label="Password"
@@ -81,7 +81,7 @@ export function SignUpForm() {
               {(field) => (
                 <PasswordInput {...field} autoComplete="new-password" />
               )}
-            </AuthFormField>
+            </FormField>
             {form.formState.errors.root ? (
               <FieldError>{form.formState.errors.root.message}</FieldError>
             ) : null}

@@ -15,6 +15,7 @@ import {
   FieldError,
   FieldLabel,
 } from "@/components/shadcn-ui/field";
+import { cn } from "@/lib/utils";
 
 type ControlProps<
   T extends FieldValues,
@@ -25,22 +26,35 @@ type ControlProps<
   "aria-describedby"?: string;
 };
 
-// Bridge between react-hook-form and the Field primitives: the hint is
-// announced while valid and the error replaces it while invalid, so
-// assistive technology hears exactly one relevant message in context.
-export function AuthFormField<T extends FieldValues, N extends FieldPath<T>>({
+// The one form-field composition: react-hook-form Controller bridged into
+// the Field primitives with correct assistive wiring — the hint is
+// announced while valid and the error replaces it while invalid, so AT
+// hears exactly one relevant message in context. Proven as AuthFormField
+// inside the auth feature before promotion; the only thing auth-specific
+// about it was ever the name.
+//
+// Labels are visible by default; labelSrOnly serves the deliberately
+// chromeless creation-dialog language (placeholder-driven inputs still
+// announce properly). Fields with no error chrome of their own — bare
+// textareas, compact toolbar selects — are a different intentional
+// pattern and compose the primitives directly, per the EmptyState rule.
+export function FormField<T extends FieldValues, N extends FieldPath<T>>({
   control,
   name,
   label,
+  labelSrOnly = false,
   description,
   labelAside,
+  className,
   children,
 }: {
   control: Control<T>;
   name: N;
   label: string;
-  description?: string;
+  labelSrOnly?: boolean;
+  description?: ReactNode;
   labelAside?: ReactNode;
+  className?: string;
   children: (props: ControlProps<T, N>) => ReactNode;
 }) {
   return (
@@ -55,9 +69,14 @@ export function AuthFormField<T extends FieldValues, N extends FieldPath<T>>({
         const describedBy = fieldState.invalid ? errorId : descriptionId;
 
         return (
-          <Field data-invalid={fieldState.invalid}>
+          <Field data-invalid={fieldState.invalid} className={className}>
             <div className="flex items-center justify-between gap-2">
-              <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+              <FieldLabel
+                htmlFor={field.name}
+                className={cn(labelSrOnly && "sr-only")}
+              >
+                {label}
+              </FieldLabel>
               {labelAside}
             </div>
             {children({

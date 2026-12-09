@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
@@ -15,7 +16,6 @@ import {
   CardTitle,
 } from "@/components/shadcn-ui/card";
 import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
-import { AuthFormField } from "@/features/auth/components/auth-form-field";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import {
   type ResetPasswordValues,
@@ -103,7 +103,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
       <CardContent>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
-            <AuthFormField
+            <FormField
               control={form.control}
               name="password"
               label="New password"
@@ -111,8 +111,8 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
               {(field) => (
                 <PasswordInput {...field} autoComplete="new-password" />
               )}
-            </AuthFormField>
-            <AuthFormField
+            </FormField>
+            <FormField
               control={form.control}
               name="confirmPassword"
               label="Confirm password"
@@ -120,7 +120,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
               {(field) => (
                 <PasswordInput {...field} autoComplete="new-password" />
               )}
-            </AuthFormField>
+            </FormField>
             {form.formState.errors.root ? (
               <FieldError>{form.formState.errors.root.message}</FieldError>
             ) : null}

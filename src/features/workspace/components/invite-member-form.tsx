@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
@@ -55,71 +56,60 @@ export function InviteMemberForm({
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <Controller
+        <FormField
           control={form.control}
           name="email"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid} className="flex-1">
-              <FieldLabel htmlFor={field.name} className="sr-only">
-                Email address
-              </FieldLabel>
-              <Input
-                {...field}
-                id={field.name}
-                type="email"
-                aria-invalid={fieldState.invalid}
-                placeholder="teammate@company.com"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                inputMode="email"
-                required
-              />
-              {fieldState.invalid ? (
-                <FieldError errors={[fieldState.error]} />
-              ) : null}
-            </Field>
+          label="Email address"
+          labelSrOnly
+          className="flex-1"
+        >
+          {(field) => (
+            <Input
+              {...field}
+              type="email"
+              placeholder="teammate@company.com"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              inputMode="email"
+              required
+            />
           )}
-        />
+        </FormField>
         {teams.length > 0 ? (
-          <Controller
+          <FormField
             control={form.control}
             name="teamId"
-            render={({ field, fieldState }) => (
-              <Field
-                data-invalid={fieldState.invalid}
-                className="flex-1 sm:w-36 sm:flex-none"
+            label="Team"
+            labelSrOnly
+            className="flex-1 sm:w-36 sm:flex-none"
+          >
+            {(field) => (
+              <Select
+                items={teams.map((team) => ({
+                  label: team.name,
+                  value: team.id,
+                }))}
+                value={field.value}
+                onValueChange={field.onChange}
               >
-                <FieldLabel className="sr-only">Team</FieldLabel>
-                <Select
-                  items={teams.map((team) => ({
-                    label: team.name,
-                    value: team.id,
-                  }))}
-                  value={field.value}
-                  onValueChange={field.onChange}
+                <SelectTrigger
+                  id={field.id}
+                  aria-invalid={field["aria-invalid"]}
+                  className="w-full"
                 >
-                  <SelectTrigger
-                    aria-label="Team"
-                    aria-invalid={fieldState.invalid}
-                    className="w-full"
-                  >
-                    <SelectValue placeholder="Team" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.map((team) => (
-                      <SelectItem key={team.id} value={team.id}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {fieldState.invalid ? (
-                  <FieldError errors={[fieldState.error]} />
-                ) : null}
-              </Field>
+                  <SelectValue placeholder="Team" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teams.map((team) => (
+                    <SelectItem key={team.id} value={team.id}>
+                      {team.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          />
+          </FormField>
         ) : null}
         <Button
           type="submit"

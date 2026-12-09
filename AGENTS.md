@@ -49,6 +49,6 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Design Mental Models
 
-1. Composition over one-off construction. Build domain-blind reusable primitives; keep domain knowledge in thin adapters. If a second consumer would force changes inside the primitive, the boundary is wrong. Discuss the shape before building.
+1. Composition over one-off construction. Build domain-blind reusable primitives; keep domain knowledge in thin adapters. If a second consumer would force changes inside the primitive, the boundary is wrong. DRY deduplicates knowledge, not lines — a shared component bundling two concerns is coupling, not reuse. Extract early — when heavy reuse is foreseeable, not after repetition lands: repeated lines compound into drift and inconsistency, and one-line usage is what keeps the codebase clean, consistent, and scalable. Discuss the shape before building.
 2. One source of truth per vocabulary. Every fixed value-set is defined once, completely; consumers derive everything from it. Duplicated or re-assembled copies are violations — refactor on sight.
 3. Scale honesty. Every surface has a stated, measured scale answer. Find the real degradation point first; optimize only on evidence. Never pretend infinity, never pre-optimize.

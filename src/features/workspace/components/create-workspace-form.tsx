@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
@@ -99,32 +100,27 @@ export function CreateWorkspaceForm() {
                 </Field>
               )}
             />
-            <Controller
+            <FormField
               control={form.control}
               name="slug"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={field.name}>Workspace URL</FieldLabel>
-                  <Input
-                    {...field}
-                    id={field.name}
-                    aria-invalid={fieldState.invalid}
-                    placeholder="acme"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                  />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : (
-                    <FieldDescription>
-                      The workspace&apos;s permanent URL: /
-                      {field.value || "acme"}
-                    </FieldDescription>
-                  )}
-                </Field>
+              label="Workspace URL"
+              description={
+                <>
+                  The workspace&apos;s permanent URL: /
+                  {form.watch("slug") || "acme"}
+                </>
+              }
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  placeholder="acme"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                />
               )}
-            />
+            </FormField>
             {form.formState.errors.root ? (
               <FieldError errors={[form.formState.errors.root]} />
             ) : null}

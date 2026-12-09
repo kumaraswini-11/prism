@@ -6,22 +6,25 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { createProjectAction } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/shadcn-ui/field";
+import { FieldError } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import {
   type CreateProjectValues,
   createProjectSchema,
 } from "@/features/project/schemas";
+import { actionSubmit } from "@/lib/action-submit";
 
 export function CreateProjectDialog({
   workspaceSlug,
@@ -33,16 +36,11 @@ export function CreateProjectDialog({
     resolver: zodResolver(createProjectSchema),
     defaultValues: { name: "", description: "", targetDate: "" },
   });
-
-  async function onSubmit(values: CreateProjectValues) {
-    const result = await createProjectAction(workspaceSlug, values);
-    if ("error" in result) {
-      form.setError("root", { message: result.error });
-      return;
-    }
-    form.reset();
-    setOpen(false);
-  }
+  const onSubmit = actionSubmit(
+    form,
+    (values) => createProjectAction(workspaceSlug, values),
+    { onSuccess: () => setOpen(false) },
+  );
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -65,27 +63,16 @@ export function CreateProjectDialog({
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
         >
-          <Controller
-            name="name"
+          <FormField
             control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid || undefined}>
-                <FieldLabel htmlFor="project-name" className="sr-only">
-                  Project name
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="project-name"
-                  placeholder="Project name"
-                  aria-invalid={fieldState.invalid}
-                  autoFocus
-                />
-                {fieldState.invalid ? (
-                  <FieldError errors={[fieldState.error]} />
-                ) : null}
-              </Field>
+            name="name"
+            label="Project name"
+            labelSrOnly
+          >
+            {(field) => (
+              <Input {...field} placeholder="Project name" autoFocus />
             )}
-          />
+          </FormField>
           <Controller
             name="description"
             control={form.control}
@@ -116,15 +103,13 @@ export function CreateProjectDialog({
             )}
           />
           {form.formState.errors.root ? (
-            <p role="alert" className="text-sm text-destructive">
-              {form.formState.errors.root.message}
-            </p>
+            <FieldError errors={[form.formState.errors.root]} />
           ) : null}
-          <div className="flex justify-end">
+          <DialogFooter>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Creating…" : "Create project"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

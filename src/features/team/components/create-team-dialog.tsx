@@ -1,10 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type ReactNode, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import type { ReactElement, ReactNode } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 
 import { createTeamAction } from "@/app/(workspace)/[workspaceSlug]/teams/actions";
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -15,17 +17,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/shadcn-ui/field";
+import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
 import {
   type CreateTeamValues,
   createTeamSchema,
 } from "@/features/team/schemas";
+import { actionSubmit } from "@/lib/action-submit";
 
 // Wraps whatever trigger the caller supplies — the sidebar's group action
 // in practice — so the trigger stays honest to its context while the
@@ -42,20 +40,15 @@ export function CreateTeamDialog({
     resolver: zodResolver(createTeamSchema),
     defaultValues: { name: "" },
   });
-
-  async function onSubmit(values: CreateTeamValues) {
-    const result = await createTeamAction(workspaceSlug, values);
-    if ("error" in result) {
-      form.setError("root", { message: result.error });
-      return;
-    }
-    form.reset();
-    setOpen(false);
-  }
+  const onSubmit = actionSubmit(
+    form,
+    (values) => createTeamAction(workspaceSlug, values),
+    { onSuccess: () => setOpen(false) },
+  );
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger as React.ReactElement} />
+      <DialogTrigger render={trigger as ReactElement} />
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create a team</DialogTitle>
@@ -69,30 +62,14 @@ export function CreateTeamDialog({
           className="flex flex-col gap-4"
         >
           <FieldGroup>
-            <Controller
-              name="name"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid || undefined}>
-                  <FieldLabel htmlFor="team-name">Team name</FieldLabel>
-                  <Input
-                    {...field}
-                    id="team-name"
-                    placeholder="Engineering"
-                    aria-invalid={fieldState.invalid}
-                    autoFocus
-                  />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : null}
-                </Field>
+            <FormField control={form.control} name="name" label="Team name">
+              {(field) => (
+                <Input {...field} placeholder="Engineering" autoFocus />
               )}
-            />
+            </FormField>
           </FieldGroup>
           {form.formState.errors.root ? (
-            <p role="alert" className="text-sm text-destructive">
-              {form.formState.errors.root.message}
-            </p>
+            <FieldError errors={[form.formState.errors.root]} />
           ) : null}
           <DialogFooter>
             <Button type="submit" disabled={form.formState.isSubmitting}>
