@@ -46,3 +46,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 5. **Schema ownership:** `src/db/schema/auth.ts` is better-auth generated — never hand-edit (the CLI overwrites). Domain tables get their own modules in `src/db/schema/`, exported through the barrel. Regenerate with `bun run auth:generate` after auth config changes, then `db:generate` + inspect the SQL + `db:migrate`.
 6. **Audit events are written synchronously** through `data/audit.ts` — never fire-and-forget in serverless. New membership/security/domain events hook in at the better-auth `organizationHooks` layer or the domain write path.
 7. **URL is workspace context.** `/[workspaceSlug]` carries tenancy; switching means navigating. Reserved slugs live in `features/workspace/schemas.ts` — extend the denylist whenever a root-level static route is added.
+
+## Design Mental Models
+
+1. Composition over one-off construction. Build domain-blind reusable primitives; keep domain knowledge in thin adapters. If a second consumer would force changes inside the primitive, the boundary is wrong. Discuss the shape before building.
+2. One source of truth per vocabulary. Every fixed value-set is defined once, completely; consumers derive everything from it. Duplicated or re-assembled copies are violations — refactor on sight.
+3. Scale honesty. Every surface has a stated, measured scale answer. Find the real degradation point first; optimize only on evidence. Never pretend infinity, never pre-optimize.
