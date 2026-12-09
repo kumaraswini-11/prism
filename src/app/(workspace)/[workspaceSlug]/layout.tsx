@@ -11,6 +11,7 @@ import { getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
 import { getWorkspaceBySlug, getWorkspaceMembers } from "@/data/workspace";
 import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
+import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
 import {
   WorkspaceSidebar,
@@ -82,6 +83,32 @@ async function NewIssueIsland({
   );
 }
 
+// cmd/ctrl-K from anywhere in the workspace — the palette is a layout-level
+// utility, mounted once, never per-page. Teams arrive server-resolved; the
+// palette itself is an interactivity-only client shell.
+async function CommandPaletteIsland({
+  params,
+}: {
+  params: Promise<{ workspaceSlug: string }>;
+}) {
+  const { workspaceSlug: slug } = await params;
+  const workspace = await getWorkspaceBySlug(slug);
+  if (!workspace) {
+    return null;
+  }
+  const teams = await getWorkspaceTeams(workspace.id);
+  return (
+    <CommandPalette
+      workspaceSlug={slug}
+      teams={teams.map((team) => ({
+        id: team.id,
+        name: team.name,
+        key: team.key,
+      }))}
+    />
+  );
+}
+
 // The workspace shell. cacheComponents rules apply exactly as on pages:
 // params is request-time data, so it is awaited inside Suspense boundaries
 // by WorkspaceSidebar and HeaderContext — never in this prerendered frame.
@@ -109,7 +136,10 @@ export default function WorkspaceSlugLayout({
           <Suspense fallback={<Skeleton className="h-4 w-32" />}>
             <HeaderContext params={params} />
           </Suspense>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Suspense fallback={<Skeleton className="h-8 w-52" />}>
+              <CommandPaletteIsland params={params} />
+            </Suspense>
             <Suspense fallback={<Skeleton className="h-7 w-24" />}>
               <NewIssueIsland params={params} />
             </Suspense>

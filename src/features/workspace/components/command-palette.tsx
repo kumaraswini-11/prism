@@ -1,0 +1,230 @@
+"use client";
+
+import {
+  CircleUserRound,
+  FolderKanban,
+  FolderPlus,
+  Home,
+  Inbox,
+  Search,
+  Users,
+  UsersRound,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+
+import { searchWorkspaceIssuesAction } from "@/app/(workspace)/[workspaceSlug]/actions";
+import {
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/shadcn-ui/command";
+import { Kbd } from "@/components/shadcn-ui/kbd";
+import { PriorityIcon } from "@/features/issue/components/priority-icon";
+import { StateIcon } from "@/features/issue/components/state-icon";
+import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
+import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
+
+type SearchResult = {
+  id: string;
+  title: string;
+  teamKey: string;
+  number: number;
+  stateCategory: string;
+  stateColor: string;
+  priority: number;
+};
+
+// The workspace-wide jump surface. Navigation destinations resolve
+// server-side and arrive as props — the palette itself never fetches for
+// structure; the only client-side fetch is search-as-you-type, debounced,
+// because that is genuinely request-time data. Keyboard access is the
+// point: one chord (cmd/ctrl-K) from anywhere in the workspace.
+export function CommandPalette({
+  workspaceSlug,
+  teams,
+}: {
+  workspaceSlug: string;
+  teams: { id: string; name: string; key: string }[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [isPending, startTransition] = useTransition();
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [teamDialogOpen, setTeamDialogOpen] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      setResults([]);
+      return;
+    }
+    const handle = setTimeout(() => {
+      startTransition(async () => {
+        setResults(await searchWorkspaceIssuesAction(workspaceSlug, query));
+      });
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [query, workspaceSlug]);
+
+  function go(href: string) {
+    setOpen(false);
+    setQuery("");
+    router.push(href as import("next").Route);
+  }
+
+  const destinations = [
+    { title: "Home", href: `/${workspaceSlug}`, icon: Home },
+    {
+      title: "My Work",
+      href: `/${workspaceSlug}/my-work`,
+      icon: CircleUserRound,
+    },
+    {
+      title: "Projects",
+      href: `/${workspaceSlug}/projects`,
+      icon: FolderKanban,
+    },
+    {
+      title: "Members",
+      href: `/${workspaceSlug}/settings/members`,
+      icon: Users,
+    },
+  ];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="hidden h-8 w-52 items-center gap-2 rounded-lg border bg-muted/40 px-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground md:flex"
+      >
+        <Search className="size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
+        <Kbd className="ml-auto">⌘K</Kbd>
+      </button>
+      <CommandDialog open={open} onOpenChange={setOpen}>
+        <Command>
+          <CommandInput
+            placeholder="Jump to a page or find an issue…"
+            value={query}
+            onValueChange={setQuery}
+          />
+          <CommandList>
+            <CommandEmpty>
+              {isPending ? "Searching…" : "Nothing found."}
+            </CommandEmpty>
+            {results.length > 0 ? (
+              <CommandGroup heading="Issues">
+                {results.map((issue) => (
+                  <CommandItem
+                    key={issue.id}
+                    value={`${issue.teamKey}-${issue.number} ${issue.title}`}
+                    onSelect={() =>
+                      go(
+                        `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}`,
+                      )
+                    }
+                  >
+                    <StateIcon
+                      category={issue.stateCategory}
+                      color={issue.stateColor}
+                    />
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {issue.teamKey}-{issue.number}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {issue.title}
+                    </span>
+                    <PriorityIcon priority={issue.priority} />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+            {results.length > 0 ? <CommandSeparator /> : null}
+            <CommandGroup heading="Create">
+              <CommandItem
+                value="New project"
+                onSelect={() => {
+                  setOpen(false);
+                  setProjectDialogOpen(true);
+                }}
+              >
+                <FolderPlus aria-hidden />
+                <span>New project</span>
+              </CommandItem>
+              <CommandItem
+                value="New team"
+                onSelect={() => {
+                  setOpen(false);
+                  setTeamDialogOpen(true);
+                }}
+              >
+                <UsersRound aria-hidden />
+                <span>New team</span>
+              </CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Go to">
+              {destinations.map((item) => (
+                <CommandItem
+                  key={item.title}
+                  value={item.title}
+                  onSelect={() => go(item.href)}
+                >
+                  <item.icon aria-hidden />
+                  <span>{item.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            {teams.length > 0 ? (
+              <CommandGroup heading="Teams">
+                {teams.map((team) => (
+                  <CommandItem
+                    key={team.id}
+                    value={`${team.name} ${team.key}`}
+                    onSelect={() =>
+                      go(`/${workspaceSlug}/teams/${team.key}/issues`)
+                    }
+                  >
+                    <Inbox aria-hidden />
+                    <span>{team.name}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {team.key}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+          </CommandList>
+        </Command>
+      </CommandDialog>
+      <CreateProjectDialog
+        workspaceSlug={workspaceSlug}
+        open={projectDialogOpen}
+        onOpenChange={setProjectDialogOpen}
+      />
+      <CreateTeamDialog
+        workspaceSlug={workspaceSlug}
+        open={teamDialogOpen}
+        onOpenChange={setTeamDialogOpen}
+      />
+    </>
+  );
+}

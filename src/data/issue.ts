@@ -231,6 +231,43 @@ export const getCreatedIssues = cache(
   },
 );
 
+// Palette search — the only honest way to reach an issue once a workspace
+// outgrows scanning. Matches the human identifier (ENG-142) or the title,
+// ranked key-match first; windowed hard because a palette answer is a
+// handful of rows by design.
+export const searchIssues = cache(
+  async (organizationId: string, query: string, limit = 8) => {
+    const pattern = `%${query.replace(/[%_]/g, "")}%`;
+    if (pattern === "%%") {
+      return [];
+    }
+    const rows = await db
+      .select(issueRowSelection())
+      .from(issue)
+      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+      .innerJoin(
+        workflowState,
+        and(
+          eq(workflowState.id, issue.stateId),
+          eq(workflowState.teamId, issue.teamId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, issue.assigneeId))
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          sql`(
+            ${issue.title} ilike ${pattern}
+            or ${teamSettings.key} || '-' || ${issue.number}::text ilike ${pattern}
+          )`,
+        ),
+      )
+      .orderBy(desc(issue.updatedAt))
+      .limit(limit);
+    return attachLabels(rows satisfies IssueRow[]);
+  },
+);
+
 export const getProjectIssues = cache(
   async (organizationId: string, projectId: string) => {
     const rows = await db

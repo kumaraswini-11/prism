@@ -28,10 +28,16 @@ import { actionSubmit } from "@/lib/action-submit";
 
 export function CreateProjectDialog({
   workspaceSlug,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   workspaceSlug: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const form = useForm<CreateProjectValues>({
     resolver: zodResolver(createProjectSchema),
     defaultValues: { name: "", description: "", targetDate: "" },
@@ -44,14 +50,16 @@ export function CreateProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button size="sm" variant="outline">
-            <Plus aria-hidden />
-            New project
-          </Button>
-        }
-      />
+      {controlledOpen === undefined ? (
+        <DialogTrigger
+          render={
+            <Button size="sm" variant="outline">
+              <Plus aria-hidden />
+              New project
+            </Button>
+          }
+        />
+      ) : null}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>

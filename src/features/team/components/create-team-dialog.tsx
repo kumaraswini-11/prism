@@ -31,11 +31,17 @@ import { actionSubmit } from "@/lib/action-submit";
 export function CreateTeamDialog({
   workspaceSlug,
   trigger,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   workspaceSlug: string;
-  trigger: ReactNode;
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const form = useForm<CreateTeamValues>({
     resolver: zodResolver(createTeamSchema),
     defaultValues: { name: "" },
@@ -48,7 +54,7 @@ export function CreateTeamDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger as ReactElement} />
+      {trigger ? <DialogTrigger render={trigger as ReactElement} /> : null}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create a team</DialogTitle>
