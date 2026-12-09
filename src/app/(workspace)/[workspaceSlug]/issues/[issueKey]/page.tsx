@@ -112,7 +112,7 @@ async function IssueDetailContent({
   ) {
     const linked = await getProjectById(workspace.id, issue.projectId);
     if (linked) {
-      projectOptions.push({ id: linked.id, name: linked.name + " (archived)" });
+      projectOptions.push({ id: linked.id, name: `${linked.name} (archived)` });
     }
   }
 

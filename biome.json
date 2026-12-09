@@ -15,7 +15,8 @@
       "!build",
       "!public",
       "!.agents",
-      "!src/components/shadcn-ui"
+      "!src/components/shadcn-ui",
+      "!drizzle/meta"
     ]
   },
   "formatter": {

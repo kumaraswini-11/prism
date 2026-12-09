@@ -12,13 +12,36 @@ import {
   DropdownMenuTrigger,
 } from "@/components/shadcn-ui/dropdown-menu";
 import { organization } from "@/lib/auth-client";
-import { getInitials } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 
 type WorkspaceSummary = {
   id: string;
   name: string;
   slug: string;
 };
+
+// The workspace identity token — square initials tile, distinct from round
+// user avatars by deliberate shape language (Slack/Linear convention:
+// workspaces are tiles, people are circles). One composition, sized per
+// context through className; the font inherits with the tile size.
+function WorkspaceToken({
+  name,
+  className,
+}: {
+  name: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded border bg-muted text-10 font-semibold uppercase",
+        className,
+      )}
+    >
+      {getInitials(name)}
+    </span>
+  );
+}
 
 // Lives in the sidebar header — the Slack/Notion/Linear pattern where
 // workspace identity and switching anchor the shell. Switching does two
@@ -55,9 +78,10 @@ export function WorkspaceSwitcher({
         className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-hidden group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Switch workspace"
       >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-muted text-10 font-semibold uppercase group-data-[collapsible=icon]:size-7">
-          {getInitials(current?.name ?? "?")}
-        </span>
+        <WorkspaceToken
+          name={current?.name ?? "?"}
+          className="size-6 rounded-md group-data-[collapsible=icon]:size-7"
+        />
         <span className="min-w-0 flex-1 truncate text-sm font-semibold group-data-[collapsible=icon]:hidden">
           {current?.name ?? "Select workspace"}
         </span>
@@ -77,9 +101,7 @@ export function WorkspaceSwitcher({
             key={workspace.id}
             onClick={() => switchTo(workspace.slug)}
           >
-            <span className="flex size-5 shrink-0 items-center justify-center rounded border bg-muted text-10 font-semibold uppercase">
-              {getInitials(workspace.name)}
-            </span>
+            <WorkspaceToken name={workspace.name} className="size-5" />
             <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
             {workspace.slug === currentSlug ? (
               <Check className="size-4 shrink-0" aria-hidden />

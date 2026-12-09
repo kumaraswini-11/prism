@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceProjectSummaries } from "@/data/project";
 import { requireWorkspaceAccess } from "@/data/workspace";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
+import { formatDateShort } from "@/lib/utils";
 
 const STATUS_LABELS: Record<string, string> = {
   backlog: "Backlog",
@@ -94,12 +95,7 @@ async function ProjectsContent({
                 </span>
                 {project.targetDate ? (
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {new Date(
-                      `${project.targetDate}T00:00:00`,
-                    ).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })}
+                    {formatDateShort(project.targetDate)}
                   </span>
                 ) : null}
               </Link>
