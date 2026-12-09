@@ -2,17 +2,29 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
+import { requireSession } from "@/data/auth";
 import { getTeamIssues } from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
+import { getTeamViews } from "@/data/saved-view";
 import { requireTeamByKey } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
-import { getWorkspaceMembers, requireWorkspaceAccess } from "@/data/workspace";
+import {
+  getMemberRole,
+  getWorkspaceMembers,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { IssueBoard } from "@/features/issue/components/issue-board";
 import { IssueFilterBar } from "@/features/issue/components/issue-filter-bar";
 import { IssueList } from "@/features/issue/components/issue-list";
+import { SaveViewButton } from "@/features/issue/components/save-view-button";
 import { ViewToggle } from "@/features/issue/components/view-toggle";
-import { parseIssueFilters } from "@/features/issue/filter-params";
+import { ViewsStrip } from "@/features/issue/components/views-strip";
+import {
+  normalizeForSerialization,
+  parseIssueFilters,
+  serializeFilters,
+} from "@/features/issue/filter-params";
 
 async function TeamIssuesContent({
   params,
@@ -36,13 +48,22 @@ async function TeamIssuesContent({
   if (!team) {
     notFound();
   }
-  const [issues, states, members, labels, projects] = await Promise.all([
+  const [issues, states, members, labels, projects, views] = await Promise.all([
     getTeamIssues(workspace.id, team.id, filters),
     getTeamWorkflowStates(team.id),
     getWorkspaceMembers(workspace.id),
     getWorkspaceLabels(workspace.id),
     getWorkspaceProjects(workspace.id),
+    getTeamViews(workspace.id, team.id),
   ]);
+  const session = await requireSession();
+  const role = await getMemberRole(workspace.id, session.user.id);
+  // View deletion is owner/admin-grade by the permission map — showing the
+  // control to members would be a dead button, so the strip never gets one.
+  const canManageViews = (role ?? "")
+    .split(",")
+    .some((r) => ["owner", "admin"].includes(r.trim()));
+  const serializedQuery = serializeFilters(normalizeForSerialization(filters));
   return (
     <div
       className={
@@ -84,6 +105,28 @@ async function TeamIssuesContent({
           <ViewToggle display={display} />
         </span>
       </header>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <ViewsStrip
+          basePath={`/${workspaceSlug}/teams/${teamKey}/issues`}
+          views={views.map((view) => ({
+            id: view.id,
+            name: view.name,
+            query: view.query,
+          }))}
+          activeQuery={serializedQuery}
+          canManage={canManageViews}
+          workspaceSlug={workspaceSlug}
+        />
+        {serializedQuery !== "" ? (
+          <span className="ml-auto">
+            <SaveViewButton
+              workspaceSlug={workspaceSlug}
+              teamId={team.id}
+              currentQuery={serializedQuery}
+            />
+          </span>
+        ) : null}
+      </div>
       {display === "board" ? (
         <IssueBoard
           issues={issues}

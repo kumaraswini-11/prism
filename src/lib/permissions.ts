@@ -24,6 +24,7 @@ const statement = {
   issue: ["create", "update", "delete"],
   label: ["create", "update", "delete"],
   comment: ["create", "update", "delete"],
+  savedView: ["create", "update", "delete"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -34,10 +35,12 @@ export const owner = ac.newRole({
   issue: ["create", "update", "delete"],
   label: ["create", "update", "delete"],
   comment: ["create", "update", "delete"],
+  savedView: ["create", "update", "delete"],
 });
 
 export const admin = ac.newRole({
   ...adminAc.statements,
+  savedView: ["create", "update", "delete"],
   project: ["create", "update", "delete"],
   issue: ["create", "update", "delete"],
   label: ["create", "update", "delete"],
@@ -53,6 +56,7 @@ export const member = ac.newRole({
   issue: ["create", "update"],
   label: ["create", "update"],
   comment: ["create", "delete"],
+  savedView: ["create", "update"],
 });
 
 export const roles = { owner, admin, member };

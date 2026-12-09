@@ -71,3 +71,21 @@ export function activeFilterCount(filters: IssueFilters): number {
   if (filters.project) count += 1;
   return count;
 }
+
+// nuqs round-trips absence as empty arrays ([]) rather than null, and its
+// serializer then writes the keys back as empty noise (?state=&label=…).
+// Canonical form strips the empty — one normalizer shared by comparison
+// and by what gets stored on a saved view, so the two can never drift.
+export function normalizeForSerialization(filters: IssueFilters) {
+  const cleanArray = <T>(value: T[] | null): T[] | null =>
+    value && value.length > 0 ? value : null;
+  return {
+    state: cleanArray(filters.state),
+    assignee: cleanArray(filters.assignee),
+    label: cleanArray(filters.label),
+    priority: cleanArray(filters.priority),
+    project: filters.project || null,
+    sort: filters.sort || null,
+    display: filters.display || null,
+  };
+}

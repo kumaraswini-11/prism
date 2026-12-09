@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
+import { createSavedView, deleteSavedView } from "@/data/saved-view";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { createTeamSchema } from "@/features/team/schemas";
 import { auth } from "@/lib/auth";
@@ -50,6 +51,54 @@ export async function createTeamAction(slug: string, values: unknown) {
     } catch (error) {
       console.error("[team] creator membership failed", created.id, error);
     }
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const saveViewSchema = z.object({
+  teamId: z.string().min(1),
+  name: z.string().trim().min(1).max(60),
+  query: z.string().min(1),
+});
+
+// Saved views are workspace-shared by v1 decision — creation follows the
+// same permission as updating the team itself.
+export async function saveViewAction(slug: string, values: unknown) {
+  const parsed = saveViewSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: "A view needs a name." };
+  }
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      savedView: ["create"],
+    });
+    await createSavedView({
+      organizationId: workspace.id,
+      teamId: parsed.data.teamId,
+      actorId: session.user.id,
+      name: parsed.data.name,
+      query: parsed.data.query,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function deleteViewAction(slug: string, viewId: string) {
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      savedView: ["delete"],
+    });
+    await deleteSavedView({
+      organizationId: workspace.id,
+      actorId: session.user.id,
+      viewId,
+    });
     refresh();
     return { ok: true as const };
   } catch (error) {

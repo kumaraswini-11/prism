@@ -7,5 +7,6 @@ export * from "./comment";
 export * from "./issue";
 export * from "./label";
 export * from "./project";
+export * from "./saved-view";
 export * from "./team-settings";
 export * from "./workflow";
