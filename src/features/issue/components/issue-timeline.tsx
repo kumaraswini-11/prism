@@ -64,7 +64,7 @@ export function IssueTimeline({
   }
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 py-4 pb-8">
       <h2 className="text-sm font-medium text-muted-foreground">Activity</h2>
       <ol className="space-y-3">
         {entries.map((entry) =>

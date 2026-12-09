@@ -6,7 +6,9 @@ import { getEntityTimeline } from "@/data/audit";
 import { requireSession } from "@/data/auth";
 import { getIssueComments } from "@/data/comment";
 import { getIssueByIdentifier, getSubIssues } from "@/data/issue";
-import { getWorkspaceProjects } from "@/data/project";
+import { getWorkspaceLabels } from "@/data/label";
+import { getProjectById, getWorkspaceProjects } from "@/data/project";
+import { getWorkspaceTeams } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
 import {
   getMemberRole,
@@ -20,6 +22,7 @@ import {
   type TimelineComment,
   type TimelineEvent,
 } from "@/features/issue/components/issue-timeline";
+import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 
 async function IssueDetailContent({
   params,
@@ -35,16 +38,27 @@ async function IssueDetailContent({
   if (!issue) {
     notFound();
   }
-  const [states, members, projects, comments, events, subIssues, role] =
-    await Promise.all([
-      getTeamWorkflowStates(issue.teamId),
-      getWorkspaceMembers(workspace.id),
-      getWorkspaceProjects(workspace.id),
-      getIssueComments(workspace.id, issue.id),
-      getEntityTimeline(workspace.id, "issue", issue.id),
-      getSubIssues(workspace.id, issue.id),
-      getMemberRole(workspace.id, session.user.id),
-    ]);
+  const [
+    states,
+    members,
+    projects,
+    workspaceLabels,
+    workspaceTeams,
+    comments,
+    events,
+    subIssues,
+    role,
+  ] = await Promise.all([
+    getTeamWorkflowStates(issue.teamId),
+    getWorkspaceMembers(workspace.id),
+    getWorkspaceProjects(workspace.id),
+    getWorkspaceLabels(workspace.id),
+    getWorkspaceTeams(workspace.id),
+    getIssueComments(workspace.id, issue.id),
+    getEntityTimeline(workspace.id, "issue", issue.id),
+    getSubIssues(workspace.id, issue.id),
+    getMemberRole(workspace.id, session.user.id),
+  ]);
 
   // One stream, two provenances — newest first. comment.created events are
   // dropped here: the comment itself renders richer in the same position,
@@ -78,6 +92,22 @@ async function IssueDetailContent({
 
   const isAdmin = role === "owner" || role === "admin";
 
+  // Archived projects leave the picker but keep their issue links —
+  // resolve the linked one by name or the select renders a raw uuid.
+  const projectOptions = projects.map((project) => ({
+    id: project.id,
+    name: project.name,
+  }));
+  if (
+    issue.projectId &&
+    !projects.some((project) => project.id === issue.projectId)
+  ) {
+    const linked = await getProjectById(workspace.id, issue.projectId);
+    if (linked) {
+      projectOptions.push({ id: linked.id, name: linked.name + " (archived)" });
+    }
+  }
+
   return (
     <div className="flex flex-1 flex-col divide-y">
       <IssueDetail
@@ -107,20 +137,52 @@ async function IssueDetailContent({
           name: member.name,
           image: member.image,
         }))}
-        projects={projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-        }))}
+        projects={projectOptions}
+        availableLabels={workspaceLabels
+          .filter(
+            (label) => label.teamId === null || label.teamId === issue.teamId,
+          )
+          .map((label) => ({
+            id: label.id,
+            name: label.name,
+            color: label.color,
+          }))}
         canDelete={isAdmin}
       />
-      {subIssues.length > 0 ? (
-        <section className="py-4">
-          <h2 className="pb-3 text-sm font-medium text-muted-foreground">
+      <section className="py-4">
+        <div className="flex items-center justify-between pb-3">
+          <h2 className="text-sm font-medium text-muted-foreground">
             Sub-issues
           </h2>
+          <NewIssueDialog
+            workspaceSlug={workspaceSlug}
+            parentId={issue.id}
+            defaultTeamId={issue.teamId}
+            triggerLabel="Add sub-issue"
+            data={{
+              teams: workspaceTeams
+                .filter((team) => team.id === issue.teamId)
+                .map((team) => ({
+                  id: team.id,
+                  name: team.name,
+                  key: team.key,
+                })),
+              members: members.map((member) => ({
+                userId: member.userId,
+                name: member.name,
+              })),
+              labels: workspaceLabels,
+              projects: projects.map((project) => ({
+                id: project.id,
+                name: project.name,
+              })),
+            }}
+          />
+        </div>
+        {subIssues.length > 0 ? (
           <IssueList issues={subIssues} workspaceSlug={workspaceSlug} />
-        </section>
-      ) : null}
+        ) : null}
+      </section>
       <IssueTimeline
         workspaceSlug={workspaceSlug}
         issueId={issue.id}

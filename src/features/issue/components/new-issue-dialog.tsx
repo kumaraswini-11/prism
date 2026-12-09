@@ -32,7 +32,7 @@ import {
   type CreateIssueValues,
   createIssueSchema,
 } from "@/features/issue/schemas";
-import { cn } from "@/lib/utils";
+import { LabelChip } from "@/features/label/components/label-chip";
 
 export type NewIssueData = {
   teams: { id: string; name: string; key: string }[];
@@ -249,10 +249,11 @@ export function NewIssueDialog({
               {availableLabels.map((label) => {
                 const active = labels.includes(label.id);
                 return (
-                  <button
+                  <LabelChip
                     key={label.id}
-                    type="button"
-                    aria-pressed={active}
+                    name={label.name}
+                    color={label.color}
+                    active={active}
                     onClick={() =>
                       setLabels((current) =>
                         active
@@ -260,20 +261,7 @@ export function NewIssueDialog({
                           : [...current, label.id],
                       )
                     }
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors",
-                      active
-                        ? "border-transparent bg-accent font-medium"
-                        : "text-muted-foreground hover:bg-accent/50",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className="size-2 rounded-full"
-                      style={{ backgroundColor: label.color }}
-                    />
-                    {label.name}
-                  </button>
+                  />
                 );
               })}
             </div>

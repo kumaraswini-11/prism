@@ -25,13 +25,31 @@ export async function createTeamAction(slug: string, values: unknown) {
     };
   }
   try {
-    const { workspace } = await requireWorkspacePermission(slug, {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
       team: ["create"],
     });
-    await auth.api.createTeam({
+    const created = await auth.api.createTeam({
       headers: await headers(),
       body: { name: parsed.data.name, organizationId: workspace.id },
     });
+    // You belong to the team you create — the plugin only grants that
+    // membership on its org-creation default-team path, never for
+    // standalone createTeam. The endpoint is the plugin-native write:
+    // membership key, member count, and permission checks all stay in
+    // plugin ownership. A failure here must not fail the action — the
+    // team already exists, and membership is repairable.
+    try {
+      await auth.api.addTeamMember({
+        headers: await headers(),
+        body: {
+          teamId: created.id,
+          userId: session.user.id,
+          organizationId: workspace.id,
+        },
+      });
+    } catch (error) {
+      console.error("[team] creator membership failed", created.id, error);
+    }
     refresh();
     return { ok: true as const };
   } catch (error) {

@@ -35,7 +35,7 @@ import {
 } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { ESTIMATE_SCALE } from "@/features/issue/schemas";
-import { LabelBadge } from "@/features/label/components/label-badge";
+import { LabelChip } from "@/features/label/components/label-chip";
 
 // The shapes crossing the server/client boundary — narrow DTOs, never
 // drizzle rows.
@@ -94,6 +94,7 @@ export function IssueDetail({
   states,
   members,
   projects,
+  availableLabels,
   canDelete,
 }: {
   workspaceSlug: string;
@@ -101,6 +102,7 @@ export function IssueDetail({
   states: StateOption[];
   members: MemberOption[];
   projects: ProjectOption[];
+  availableLabels: { id: string; name: string; color: string }[];
   canDelete: boolean;
 }) {
   const router = useRouter();
@@ -194,7 +196,7 @@ export function IssueDetail({
             aria-label="Issue description"
             placeholder="Add a description…"
             rows={5}
-            className="-ml-2 rounded-md border-transparent bg-transparent px-2 shadow-none hover:border-input/60 focus-visible:border-input dark:bg-transparent"
+            className="rounded-md border-input/50 bg-transparent shadow-none hover:border-input focus-visible:border-input dark:bg-transparent"
           />
           {dirty ? (
             <div className="flex items-center gap-2">
@@ -355,16 +357,30 @@ export function IssueDetail({
           </Select>
         </PropertyRow>
 
-        {issue.labels.length > 0 ? (
+        {availableLabels.length > 0 ? (
           <PropertyRow label="Labels">
             <div className="flex flex-wrap gap-1">
-              {issue.labels.map((label) => (
-                <LabelBadge
-                  key={label.id}
-                  name={label.name}
-                  color={label.color}
-                />
-              ))}
+              {availableLabels.map((label) => {
+                const active = issue.labels.some((l) => l.id === label.id);
+                return (
+                  <LabelChip
+                    key={label.id}
+                    name={label.name}
+                    color={label.color}
+                    active={active}
+                    disabled={isPending}
+                    onClick={() =>
+                      update({
+                        labelIds: active
+                          ? issue.labels
+                              .filter((l) => l.id !== label.id)
+                              .map((l) => l.id)
+                          : [...issue.labels.map((l) => l.id), label.id],
+                      })
+                    }
+                  />
+                );
+              })}
             </div>
           </PropertyRow>
         ) : null}

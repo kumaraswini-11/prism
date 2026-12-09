@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { createProject } from "@/data/project";
+import { archiveProject, createProject, getProjectById } from "@/data/project";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { createProjectSchema } from "@/features/project/schemas";
 
@@ -31,6 +31,34 @@ export async function createProjectAction(slug: string, values: unknown) {
     });
     refresh();
     return { ok: true as const, id: result.id };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// Archive is update-grade, not delete-grade: the project drops out of every
+// list and picker, its issues keep their project link, and the direct URL
+// still resolves. The audit write is atomic with the mutation in the DAL.
+export async function archiveProjectAction(slug: string, projectId: string) {
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["update"],
+    });
+    const project = await getProjectById(workspace.id, projectId);
+    if (!project) {
+      return { error: "That project does not exist in this workspace." };
+    }
+    if (project.archivedAt) {
+      return { ok: true as const };
+    }
+    await archiveProject({
+      organizationId: workspace.id,
+      projectId: project.id,
+      actorId: session.user.id,
+      name: project.name,
+    });
+    refresh();
+    return { ok: true as const };
   } catch (error) {
     return toActionError(error);
   }
