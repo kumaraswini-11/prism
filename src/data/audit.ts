@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import { auditEvent, user } from "@/db/schema";
@@ -67,7 +67,28 @@ export async function getRecentActivity(organizationId: string, limit = 20) {
     })
     .from(auditEvent)
     .leftJoin(user, eq(auditEvent.actorId, user.id))
-    .where(eq(auditEvent.organizationId, organizationId))
+    .where(
+      and(
+        eq(auditEvent.organizationId, organizationId),
+        // The workspace feed is a curated surface, not a raw dump of the
+        // audit table: per-issue chatter (issue.updated, comment.created)
+        // is noise without the issue's context and lives on the issue's
+        // own timeline instead. New workspace-significant actions opt in
+        // here deliberately.
+        inArray(auditEvent.action, [
+          "workspace.created",
+          "member.invited",
+          "member.joined",
+          "member.removed",
+          "team.created",
+          "project.created",
+          "project.updated",
+          "project.archived",
+          "issue.created",
+          "issue.deleted",
+        ]),
+      ),
+    )
     .orderBy(desc(auditEvent.createdAt))
     .limit(limit);
 }

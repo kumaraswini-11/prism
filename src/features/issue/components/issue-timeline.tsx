@@ -88,7 +88,7 @@ export function IssueTimeline({
                 {entry.authorId === currentUserId ? (
                   <button
                     type="button"
-                    className="ml-auto text-xs text-muted-foreground transition-colors hover:text-destructive"
+                    className="ml-auto text-xs text-destructive/70 transition-colors hover:text-destructive hover:underline"
                     disabled={isPending}
                     onClick={() =>
                       startTransition(async () => {

@@ -25,9 +25,27 @@ export function HeaderBreadcrumb({
   workspaceSlug: string;
 }) {
   const pathname = usePathname();
-  const segments = pathname.split("/").filter(Boolean).slice(1);
+  // Opaque id segments (uuids) carry no information a human can use — the
+  // entity's own page heading is the name, so the crumb simply omits them
+  // rather than rendering machine noise like "D90f7f02 Ae4b …".
+  const segments = pathname
+    .split("/")
+    .filter(Boolean)
+    .slice(1)
+    .filter(
+      (segment) =>
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          segment,
+        ),
+    );
 
   function humanize(segment: string) {
+    // Issue identifiers (BVI-123) are not slugs — the hyphen is the
+    // canonical format, and title-casing them would invent spaces that
+    // the identifier does not have.
+    if (/^[A-Z]+-\d+$/.test(segment)) {
+      return segment;
+    }
     return segment
       .split("-")
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))

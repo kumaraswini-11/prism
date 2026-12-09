@@ -1,11 +1,11 @@
 import "server-only";
 
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { cache } from "react";
 
 import { auditEventInsert } from "@/data/audit";
 import { db } from "@/db";
-import { project, user } from "@/db/schema";
+import { issue, project, user } from "@/db/schema";
 
 // Live projects first — archived ones stay resolvable by direct link but
 // leave the nav and pickers (D9).
@@ -58,6 +58,99 @@ export const getProjectById = cache(
       )
       .limit(1);
     return rows[0] ?? null;
+  },
+);
+
+// The projects-list read: everything getWorkspaceProjects carries, plus
+// what a row needs to be informative at a glance — how many issues the
+// project holds and who is involved in them. "Involved" means you created
+// or are assigned at least one of the project's issues; there is no project
+// membership concept in the schema to read instead.
+export const getWorkspaceProjectSummaries = cache(
+  async (organizationId: string) => {
+    const projects = await getWorkspaceProjects(organizationId);
+    if (projects.length === 0) {
+      return [];
+    }
+
+    const counts = await db
+      .select({ projectId: issue.projectId, total: count() })
+      .from(issue)
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          isNotNull(issue.projectId),
+        ),
+      )
+      .groupBy(issue.projectId);
+    const countByProject = new Map(
+      counts.map((row) => [row.projectId, row.total]),
+    );
+
+    const [assigneeRows, creatorRows] = await Promise.all([
+      db
+        .selectDistinct({
+          projectId: issue.projectId,
+          userId: issue.assigneeId,
+        })
+        .from(issue)
+        .where(
+          and(
+            eq(issue.organizationId, organizationId),
+            isNotNull(issue.projectId),
+            isNotNull(issue.assigneeId),
+          ),
+        ),
+      db
+        .selectDistinct({
+          projectId: issue.projectId,
+          userId: issue.creatorId,
+        })
+        .from(issue)
+        .where(
+          and(
+            eq(issue.organizationId, organizationId),
+            isNotNull(issue.projectId),
+          ),
+        ),
+    ]);
+
+    const involvedByProject = new Map<string, Set<string>>();
+    for (const row of [...assigneeRows, ...creatorRows]) {
+      if (!row.projectId || !row.userId) {
+        continue;
+      }
+      const set = involvedByProject.get(row.projectId) ?? new Set<string>();
+      set.add(row.userId);
+      involvedByProject.set(row.projectId, set);
+    }
+
+    const userIds = [
+      ...new Set([...involvedByProject.values()].flatMap((set) => [...set])),
+    ];
+    const users = userIds.length
+      ? await db
+          .select({ id: user.id, name: user.name, image: user.image })
+          .from(user)
+          .where(inArray(user.id, userIds))
+      : [];
+    const userById = new Map(users.map((row) => [row.id, row]));
+
+    return projects.map((row) => ({
+      ...row,
+      issueCount: countByProject.get(row.id) ?? 0,
+      // The lead is involved by definition — they own the outcome even
+      // before a single issue exists.
+      involved: [
+        ...new Set(
+          [row.leadId, ...(involvedByProject.get(row.id) ?? [])].filter(
+            (userId): userId is string => Boolean(userId),
+          ),
+        ),
+      ]
+        .map((userId) => userById.get(userId))
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
+    }));
   },
 );
 

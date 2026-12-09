@@ -183,7 +183,7 @@ export function IssueDetail({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             aria-label="Issue title"
-            className="h-auto border-transparent px-0 text-xl font-semibold shadow-none focus-visible:border-input"
+            className="-ml-2 h-auto rounded-md border-transparent bg-transparent px-2 text-xl font-semibold shadow-none hover:border-input/60 focus-visible:border-input dark:bg-transparent"
           />
         </div>
 
@@ -194,7 +194,7 @@ export function IssueDetail({
             aria-label="Issue description"
             placeholder="Add a description…"
             rows={5}
-            className="border-transparent px-0 shadow-none focus-visible:border-input"
+            className="-ml-2 rounded-md border-transparent bg-transparent px-2 shadow-none hover:border-input/60 focus-visible:border-input dark:bg-transparent"
           />
           {dirty ? (
             <div className="flex items-center gap-2">
@@ -231,7 +231,7 @@ export function IssueDetail({
             onValueChange={(value) => update({ stateId: value })}
             disabled={isPending}
           >
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger aria-label="State" size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -254,7 +254,7 @@ export function IssueDetail({
             onValueChange={(value) => update({ priority: Number(value) })}
             disabled={isPending}
           >
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger aria-label="Priority" size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -277,7 +277,7 @@ export function IssueDetail({
             onValueChange={(value) => update({ assigneeId: value || null })}
             disabled={isPending}
           >
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger aria-label="Assignee" size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -307,7 +307,7 @@ export function IssueDetail({
             }
             disabled={isPending}
           >
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger aria-label="Estimate" size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -324,6 +324,7 @@ export function IssueDetail({
         <PropertyRow label="Due date">
           <Input
             type="date"
+            aria-label="Due date"
             className="h-8"
             value={issue.dueDate ?? ""}
             disabled={isPending}
@@ -340,7 +341,7 @@ export function IssueDetail({
             onValueChange={(value) => update({ projectId: value || null })}
             disabled={isPending}
           >
-            <SelectTrigger size="sm" className="w-full">
+            <SelectTrigger aria-label="Project" size="sm" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

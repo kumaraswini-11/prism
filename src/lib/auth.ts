@@ -149,7 +149,7 @@ export const auth = betterAuth({
         // exist for every team through exactly one path — the lesson of
         // the 002 duplicate-team bug. Throws on failure: a team without
         // settings cannot number issues.
-        afterCreateTeam: async ({ team }) => {
+        afterCreateTeam: async ({ team, user }) => {
           await bootstrapTeamGraph({
             id: team.id,
             organizationId: team.organizationId,
@@ -157,6 +157,7 @@ export const auth = betterAuth({
           });
           await writeAuditEventSafely({
             organizationId: team.organizationId,
+            actorId: user?.id,
             action: "team.created",
             entityType: "team",
             entityId: team.id,

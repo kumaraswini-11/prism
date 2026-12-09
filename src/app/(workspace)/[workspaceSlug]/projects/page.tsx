@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
-import { getWorkspaceProjects } from "@/data/project";
+import { getWorkspaceProjectSummaries } from "@/data/project";
 import { requireWorkspaceAccess } from "@/data/workspace";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 
@@ -25,7 +25,7 @@ async function ProjectsContent({
 }) {
   const { workspaceSlug } = await params;
   const workspace = await requireWorkspaceAccess(workspaceSlug);
-  const projects = await getWorkspaceProjects(workspace.id);
+  const projects = await getWorkspaceProjectSummaries(workspace.id);
 
   return (
     <div className="flex flex-col gap-4 py-2">
@@ -49,14 +49,51 @@ async function ProjectsContent({
                 }
                 className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50"
               >
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                  {project.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {project.name}
+                  </span>
+                  {project.description ? (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {project.description}
+                    </span>
+                  ) : null}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                {project.involved.length > 0 ? (
+                  <span
+                    className="flex items-center -space-x-1.5"
+                    title={
+                      project.involved.length === 1
+                        ? `1 person involved`
+                        : `${project.involved.length} people involved`
+                    }
+                  >
+                    {project.involved.slice(0, 3).map((person) => (
+                      <GenericAvatar
+                        key={person.id}
+                        name={person.name ?? "?"}
+                        src={person.image ?? undefined}
+                        className="size-6 ring-1 ring-background"
+                      />
+                    ))}
+                    {project.involved.length > 3 ? (
+                      <span className="pl-2.5 text-xs text-muted-foreground">
+                        +{project.involved.length - 3}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+                {project.issueCount > 0 ? (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {project.issueCount}{" "}
+                    {project.issueCount === 1 ? "issue" : "issues"}
+                  </span>
+                ) : null}
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {STATUS_LABELS[project.status] ?? project.status}
                 </span>
                 {project.targetDate ? (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="shrink-0 text-xs text-muted-foreground">
                     {new Date(
                       `${project.targetDate}T00:00:00`,
                     ).toLocaleDateString("en-US", {
@@ -64,9 +101,6 @@ async function ProjectsContent({
                       day: "numeric",
                     })}
                   </span>
-                ) : null}
-                {project.leadName ? (
-                  <GenericAvatar name={project.leadName} className="size-5" />
                 ) : null}
               </Link>
             </li>

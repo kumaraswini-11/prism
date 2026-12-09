@@ -82,7 +82,13 @@ function describeChange(change: Change): string {
   }
 }
 
-export function describeEvent(event: DescribableEvent): string[] {
+// "timeline" phrases assume you are looking at the issue ("this issue");
+// "feed" phrases must carry their own object reference, because the
+// workspace feed offers no such context.
+export function describeEvent(
+  event: DescribableEvent,
+  context: "timeline" | "feed" = "timeline",
+): string[] {
   const metadata = (event.metadata ?? {}) as Record<string, unknown>;
   switch (event.action) {
     case "workspace.created":
@@ -103,8 +109,14 @@ export function describeEvent(event: DescribableEvent): string[] {
       return [`updated project ${metadata.name ?? ""}`.trim()];
     case "project.archived":
       return [`archived project ${metadata.name ?? ""}`.trim()];
-    case "issue.created":
-      return [`created this issue`];
+    case "issue.created": {
+      if (context === "feed") {
+        const title =
+          typeof metadata.title === "string" ? ` "${metadata.title}"` : "";
+        return [`created an issue${title}`];
+      }
+      return ["created this issue"];
+    }
     case "issue.deleted": {
       const identifier =
         typeof metadata.identifier === "string"

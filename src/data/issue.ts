@@ -307,6 +307,69 @@ async function assertValidLabelIds(
   }
 }
 
+async function assertTeamInWorkspace(organizationId: string, teamId: string) {
+  const rows = await db
+    .select({ teamId: teamSettings.teamId })
+    .from(teamSettings)
+    .where(
+      and(
+        eq(teamSettings.organizationId, organizationId),
+        eq(teamSettings.teamId, teamId),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError(
+      "That team does not belong to this workspace.",
+    );
+  }
+}
+
+async function assertProjectInWorkspace(
+  organizationId: string,
+  projectId: string | null | undefined,
+) {
+  if (!projectId) {
+    return;
+  }
+  const rows = await db
+    .select({ id: project.id })
+    .from(project)
+    .where(
+      and(
+        eq(project.organizationId, organizationId),
+        eq(project.id, projectId),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError(
+      "That project does not belong to this workspace.",
+    );
+  }
+}
+
+async function assertParentInWorkspace(
+  organizationId: string,
+  parentId: string | null | undefined,
+) {
+  if (!parentId) {
+    return;
+  }
+  const rows = await db
+    .select({ id: issue.id })
+    .from(issue)
+    .where(
+      and(eq(issue.organizationId, organizationId), eq(issue.id, parentId)),
+    )
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError(
+      "The parent issue does not belong to this workspace.",
+    );
+  }
+}
+
 async function assertStateInTeam(teamId: string, stateId: string) {
   const rows = await db
     .select({ id: workflowState.id })
@@ -349,8 +412,11 @@ export type CreateIssueInput = {
 export async function createIssue(input: CreateIssueInput) {
   const labelIds = input.labelIds ?? [];
   await Promise.all([
+    assertTeamInWorkspace(input.organizationId, input.teamId),
     assertAssigneeIsMember(input.organizationId, input.assigneeId),
     assertValidLabelIds(input.organizationId, input.teamId, labelIds),
+    assertProjectInWorkspace(input.organizationId, input.projectId),
+    assertParentInWorkspace(input.organizationId, input.parentId),
   ]);
 
   let stateId = input.stateId;
@@ -615,6 +681,7 @@ export async function updateIssue(input: UpdateIssueInput) {
   }
 
   if (input.projectId !== undefined && input.projectId !== existing.projectId) {
+    await assertProjectInWorkspace(input.organizationId, input.projectId);
     const ids = [existing.projectId, input.projectId].filter(
       (idValue): idValue is string => typeof idValue === "string",
     );
