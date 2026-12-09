@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import {
   Collapsible,
@@ -45,6 +46,11 @@ export function SidebarNav({
   isAdmin: boolean;
 }) {
   const pathname = usePathname();
+  // Controlled collapsibles per base-ui's rule: untoggled teams follow the
+  // route (the active one stays expanded), an explicit toggle wins over
+  // navigation. defaultOpen was the bug — it is read once at mount, so the
+  // prop changing on navigation is meaningless and base-ui rightly warns.
+  const [teamOpen, setTeamOpen] = useState<Record<string, boolean>>({});
 
   const items = [
     { title: "Home", href: `/${workspaceSlug}`, icon: Home, exact: true },
@@ -113,7 +119,10 @@ export function SidebarNav({
               return (
                 <Collapsible
                   key={team.id}
-                  defaultOpen={active}
+                  open={teamOpen[team.id] ?? active}
+                  onOpenChange={(open) =>
+                    setTeamOpen((prev) => ({ ...prev, [team.id]: open }))
+                  }
                   className="group/team"
                 >
                   <SidebarMenuItem>

@@ -1,7 +1,10 @@
 /**
  * Ordering correctness probe (spec 004, Movement 2 exit). Empirical, not
  * reasoned: rapid reorders, concurrent appends, and cross-column drags
- * against the real database. Run with: bun scripts/probe-ordering.ts
+ * against the real database. Run with:
+ * bun --conditions=react-server scripts/probe-ordering.ts
+ * (the condition is required — the DAL is server-only by design, and
+ * plain script resolution takes the throwing branch of the package)
  */
 
 import { asc, eq } from "drizzle-orm";

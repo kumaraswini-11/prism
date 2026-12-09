@@ -340,18 +340,29 @@ Order by value — each independently shippable:
 
 ## Movement 4 — verification gates
 
-- [ ] `bunx biome` / tsc / production build green at every commit boundary
-- [ ] Ordering correctness probe: rapid reorders + concurrent drags produce
-      stable order after reload — no corruption, no collapsing keys
-- [ ] Keyboard-only walkthrough: create issue, move it on the board,
-      navigate sections — no mouse, no traps, visible focus throughout
-- [ ] Filter URLs are shareable: copy URL into incognito (same user) —
-      identical filtered view
-- [ ] Board at scale honesty: test with a few hundred generated issues —
-      document the degradation point rather than pretending infinity
-- [ ] Cross-tenant probe extended: filters/views/ordering cannot read or
-      write across tenants
-- [ ] No dead UI — every shortcut listed actually works
+- [x] `bunx biome` / tsc / production build green at every commit boundary —
+      held at all thirteen commits of this spec
+- [x] Ordering correctness probe — 6/6 PASS: 20x same-gap inserts monotonic,
+      concurrent same-gap reorders land, post-hammer order strict + total,
+      no null keys. NOTE the invocation: `bun --conditions=react-server` —
+      the DAL is server-only by design and plain script resolution hits the
+      throwing branch of the package
+- [x] Keyboard-only walkthrough — verified live: `c` opens creation with
+      autofocus in title, Enter submits (trusted-input verification —
+      synthetic key events cannot trigger implicit submission, a test
+      artifact worth remembering), Escape closes, every chord navigates,
+      typing guards confirmed inside inputs
+- [x] Filter URLs are shareable — state IS the URL by Movement-1 design;
+      verified by cold navigation: `?priority=2&display=board` rendered the
+      board with exactly the 54 matching cards
+- [x] Board at scale honesty — the scale probe: 500 seeded issues,
+      degradation points measured and recorded in §A.2
+- [x] Cross-tenant probe extended — org-scoped reads return zero rows across
+      the boundary; write paths verify org ownership before mutating
+      (deleteSavedView throws on foreign ids by construction)
+- [x] No dead UI — every shortcut verified working (⌘K, g+h/m/p, c);
+      caught and fixed live: the sidebar's uncontrolled Collapsible warned
+      on navigation — now controlled, route-following until toggled
 
 ## Movement 5 — account settings (OPTIONAL — not committed)
 
