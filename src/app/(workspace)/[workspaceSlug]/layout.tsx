@@ -13,6 +13,7 @@ import { getWorkspaceBySlug, getWorkspaceMembers } from "@/data/workspace";
 import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
+import { ShortcutsSheet } from "@/features/workspace/components/shortcuts-sheet";
 import { WorkspaceKeymap } from "@/features/workspace/components/workspace-keymap";
 import {
   WorkspaceSidebar,
@@ -101,6 +102,7 @@ async function CommandPaletteIsland({
   return (
     <>
       <WorkspaceKeymap workspaceSlug={slug} />
+      <ShortcutsSheet />
       <CommandPalette
         workspaceSlug={slug}
         teams={teams.map((team) => ({

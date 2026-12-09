@@ -6,6 +6,7 @@ import {
   FolderPlus,
   Home,
   Inbox,
+  Keyboard,
   Search,
   Users,
   UsersRound,
@@ -29,6 +30,7 @@ import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
+import { SHORTCUTS_EVENT } from "@/features/workspace/shortcuts";
 
 type SearchResult = {
   id: string;
@@ -217,6 +219,19 @@ export function CommandPalette({
                 ))}
               </CommandGroup>
             ) : null}
+            <CommandGroup heading="Help">
+              <CommandItem
+                value="Keyboard shortcuts"
+                onSelect={() => {
+                  setOpen(false);
+                  document.dispatchEvent(new CustomEvent(SHORTCUTS_EVENT));
+                }}
+              >
+                <Keyboard aria-hidden />
+                <span>Keyboard shortcuts</span>
+                <Kbd className="ml-auto">?</Kbd>
+              </CommandItem>
+            </CommandGroup>
           </CommandList>
         </Command>
       </CommandDialog>

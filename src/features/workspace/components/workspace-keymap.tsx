@@ -3,20 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { SHORTCUTS } from "@/features/workspace/shortcuts";
+
 // The chord keymap — keyboard access that is real, not decorative. `g`
 // arms a navigation chord for a short window and the second key completes
 // it; lone keys act directly. Two guards make this honest: nothing fires
 // while the user is typing anywhere (inputs, textareas, contenteditable,
-// or any modifier-chorded keypress), and every chord listed here must
-// actually work — the spec's no-dead-UI gate applies to the keyboard too.
+// or any modifier-chorded keypress — except shift, which `?` requires),
+// and every chord must actually work — the no-dead-UI gate applies to
+// the keyboard too.
 //
-// `c` reaches the new-issue dialog through a DOM event rather than a
-// import — the dialog is a separate island with its own state, and loose
+// Bindings derive from the shared registry in `../shortcuts` — the same
+// list the shortcuts sheet documents — so the keys that work and the
+// keys that are advertised can never drift apart.
+//
+// Action keys reach their dialogs through DOM events rather than imports
+// — the dialogs are separate islands with their own state, and loose
 // coupling is the honest price of not restructuring the layout around
 // one keystroke.
 const CHORD_WINDOW_MS = 800;
-
-export const NEW_ISSUE_EVENT = "prism:new-issue";
 
 export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
   const router = useRouter();
@@ -53,21 +58,23 @@ export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
       armedAt = 0;
 
       if (armed) {
-        const destinations: Record<string, string> = {
-          h: `/${workspaceSlug}`,
-          m: `/${workspaceSlug}/my-work`,
-          p: `/${workspaceSlug}/projects`,
-        };
-        const href = destinations[key];
-        if (href) {
+        const destination = SHORTCUTS.find(
+          (s) => s.suffix !== undefined && s.keys.split(" ")[1] === key,
+        );
+        if (destination?.suffix !== undefined) {
           event.preventDefault();
-          router.push(href as import("next").Route);
+          router.push(
+            `/${workspaceSlug}${destination.suffix}` as import("next").Route,
+          );
         }
         return;
       }
-      if (key === "c") {
+      const action = SHORTCUTS.find(
+        (s) => s.event !== undefined && s.keys === key,
+      );
+      if (action?.event !== undefined) {
         event.preventDefault();
-        document.dispatchEvent(new CustomEvent(NEW_ISSUE_EVENT));
+        document.dispatchEvent(new CustomEvent(action.event));
       }
     }
 
