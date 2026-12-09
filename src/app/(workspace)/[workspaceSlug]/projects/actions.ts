@@ -3,7 +3,12 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { archiveProject, createProject, getProjectById } from "@/data/project";
+import {
+  archiveProject,
+  createProject,
+  getProjectById,
+  unarchiveProject,
+} from "@/data/project";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { createProjectSchema } from "@/features/project/schemas";
 
@@ -52,6 +57,33 @@ export async function archiveProjectAction(slug: string, projectId: string) {
       return { ok: true as const };
     }
     await archiveProject({
+      organizationId: workspace.id,
+      projectId: project.id,
+      actorId: session.user.id,
+      name: project.name,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// Restore is the same permission grade as archive — reversible actions
+// must not be gated harder than the action they reverse.
+export async function unarchiveProjectAction(slug: string, projectId: string) {
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["update"],
+    });
+    const project = await getProjectById(workspace.id, projectId);
+    if (!project) {
+      return { error: "That project does not exist in this workspace." };
+    }
+    if (!project.archivedAt) {
+      return { ok: true as const };
+    }
+    await unarchiveProject({
       organizationId: workspace.id,
       projectId: project.id,
       actorId: session.user.id,

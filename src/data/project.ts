@@ -224,3 +224,35 @@ export async function archiveProject({
     }),
   ]);
 }
+
+export async function unarchiveProject({
+  organizationId,
+  projectId,
+  actorId,
+  name,
+}: {
+  organizationId: string;
+  projectId: string;
+  actorId: string;
+  name: string;
+}) {
+  await db.batch([
+    db
+      .update(project)
+      .set({ archivedAt: null })
+      .where(
+        and(
+          eq(project.id, projectId),
+          eq(project.organizationId, organizationId),
+        ),
+      ),
+    auditEventInsert({
+      organizationId,
+      actorId,
+      action: "project.unarchived",
+      entityType: "project",
+      entityId: projectId,
+      metadata: { name },
+    }),
+  ]);
+}

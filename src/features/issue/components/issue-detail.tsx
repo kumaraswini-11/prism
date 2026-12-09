@@ -2,6 +2,7 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -95,6 +96,7 @@ export function IssueDetail({
   members,
   projects,
   availableLabels,
+  parent,
   canDelete,
 }: {
   workspaceSlug: string;
@@ -103,6 +105,7 @@ export function IssueDetail({
   members: MemberOption[];
   projects: ProjectOption[];
   availableLabels: { id: string; name: string; color: string }[];
+  parent: { id: string; teamKey: string; number: number; title: string } | null;
   canDelete: boolean;
 }) {
   const router = useRouter();
@@ -335,6 +338,22 @@ export function IssueDetail({
             }
           />
         </PropertyRow>
+
+        {parent ? (
+          <PropertyRow label="Parent">
+            <Link
+              href={
+                `/${workspaceSlug}/issues/${parent.teamKey}-${parent.number}` as import("next").Route
+              }
+              className="inline-flex items-center gap-1.5 truncate text-sm hover:underline"
+            >
+              <span className="shrink-0 text-muted-foreground">
+                {parent.teamKey}-{parent.number}
+              </span>
+              <span className="truncate">{parent.title}</span>
+            </Link>
+          </PropertyRow>
+        ) : null}
 
         <PropertyRow label="Project">
           <Select

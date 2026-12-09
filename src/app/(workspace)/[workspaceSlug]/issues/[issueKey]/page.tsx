@@ -5,7 +5,11 @@ import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getEntityTimeline } from "@/data/audit";
 import { requireSession } from "@/data/auth";
 import { getIssueComments } from "@/data/comment";
-import { getIssueByIdentifier, getSubIssues } from "@/data/issue";
+import {
+  getIssueByIdentifier,
+  getParentSummary,
+  getSubIssues,
+} from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getProjectById, getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
@@ -92,6 +96,10 @@ async function IssueDetailContent({
 
   const isAdmin = role === "owner" || role === "admin";
 
+  const parent = issue.parentId
+    ? await getParentSummary(workspace.id, issue.parentId)
+    : null;
+
   // Archived projects leave the picker but keep their issue links —
   // resolve the linked one by name or the select renders a raw uuid.
   const projectOptions = projects.map((project) => ({
@@ -126,6 +134,7 @@ async function IssueDetailContent({
           dueDate: issue.dueDate,
           labels: issue.labels,
         }}
+        parent={parent}
         states={states.map((state) => ({
           id: state.id,
           name: state.name,

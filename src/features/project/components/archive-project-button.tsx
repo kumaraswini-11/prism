@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { archiveProjectAction } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
+import {
+  archiveProjectAction,
+  unarchiveProjectAction,
+} from "@/app/(workspace)/[workspaceSlug]/projects/actions";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -79,5 +82,46 @@ export function ArchiveProjectButton({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// The reverse path, surfaced where the archive happened — restore must be
+// as discoverable as the action that hid the project, or archive becomes
+// a one-way door in practice.
+export function UnarchiveProjectButton({
+  workspaceSlug,
+  projectId,
+}: {
+  workspaceSlug: string;
+  projectId: string;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function confirm() {
+    setError(null);
+    startTransition(async () => {
+      const result = await unarchiveProjectAction(workspaceSlug, projectId);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={confirm}
+        disabled={isPending}
+      >
+        {isPending ? "Restoring…" : "Restore project"}
+      </Button>
+    </div>
   );
 }

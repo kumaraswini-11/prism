@@ -824,3 +824,24 @@ export async function deleteIssue({
     }),
   ]);
 }
+
+// The parent pointer rendered on a sub-issue's detail page — narrow:
+// identifier parts and title only, never the whole row.
+export const getParentSummary = cache(
+  async (organizationId: string, parentId: string) => {
+    const rows = await db
+      .select({
+        id: issue.id,
+        number: issue.number,
+        title: issue.title,
+        teamKey: teamSettings.key,
+      })
+      .from(issue)
+      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+      .where(
+        and(eq(issue.organizationId, organizationId), eq(issue.id, parentId)),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  },
+);
