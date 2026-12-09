@@ -1,4 +1,4 @@
-import { CircleCheck, Inbox, PenLine } from "lucide-react";
+import { CircleCheck, Inbox } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";

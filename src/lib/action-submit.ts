@@ -8,7 +8,9 @@ import type { FieldValues, UseFormReturn } from "react-hook-form";
 // dialog, navigate, refocus — the container's business, not the form's).
 export function actionSubmit<T extends FieldValues>(
   form: UseFormReturn<T>,
-  action: (values: T) => Promise<{ error?: string } | { ok?: unknown } | void>,
+  action: (
+    values: T,
+  ) => Promise<{ error?: string } | { ok?: unknown } | undefined>,
   options?: { onSuccess?: (values: T) => void },
 ) {
   return async (values: T) => {
