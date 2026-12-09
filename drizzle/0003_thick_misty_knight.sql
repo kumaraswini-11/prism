@@ -1,0 +1,1 @@
+ALTER TABLE "issue" ADD COLUMN "order_key" text;

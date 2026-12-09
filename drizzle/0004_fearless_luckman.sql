@@ -1,0 +1,1 @@
+ALTER TABLE "issue" ALTER COLUMN "order_key" SET NOT NULL;

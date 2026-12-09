@@ -59,6 +59,9 @@ export const issue = pgTable(
     }),
     projectId: text("project_id"),
     parentId: text("parent_id"),
+    // Fractional-index key (rocicorp v4) — one manual order per team,
+    // shared by the board and the list. Backfilled in migration 0004.
+    orderKey: text("order_key").notNull(),
     dueDate: date("due_date"),
     // Set from the state *category* on transition, never the raw state —
     // and cleared when an issue reopens. Backlog is neither started nor
