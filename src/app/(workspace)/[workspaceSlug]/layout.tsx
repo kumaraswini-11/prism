@@ -13,6 +13,7 @@ import { getWorkspaceBySlug, getWorkspaceMembers } from "@/data/workspace";
 import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
+import { WorkspaceKeymap } from "@/features/workspace/components/workspace-keymap";
 import {
   WorkspaceSidebar,
   WorkspaceSidebarSkeleton,
@@ -98,14 +99,17 @@ async function CommandPaletteIsland({
   }
   const teams = await getWorkspaceTeams(workspace.id);
   return (
-    <CommandPalette
-      workspaceSlug={slug}
-      teams={teams.map((team) => ({
-        id: team.id,
-        name: team.name,
-        key: team.key,
-      }))}
-    />
+    <>
+      <WorkspaceKeymap workspaceSlug={slug} />
+      <CommandPalette
+        workspaceSlug={slug}
+        teams={teams.map((team) => ({
+          id: team.id,
+          name: team.name,
+          key: team.key,
+        }))}
+      />
+    </>
   );
 }
 

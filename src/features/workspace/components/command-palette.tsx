@@ -91,16 +91,18 @@ export function CommandPalette({
   }
 
   const destinations = [
-    { title: "Home", href: `/${workspaceSlug}`, icon: Home },
+    { title: "Home", href: `/${workspaceSlug}`, icon: Home, chord: "g h" },
     {
       title: "My Work",
       href: `/${workspaceSlug}/my-work`,
       icon: CircleUserRound,
+      chord: "g m",
     },
     {
       title: "Projects",
       href: `/${workspaceSlug}/projects`,
       icon: FolderKanban,
+      chord: "g p",
     },
     {
       title: "Members",
@@ -190,6 +192,9 @@ export function CommandPalette({
                 >
                   <item.icon aria-hidden />
                   <span>{item.title}</span>
+                  {item.chord ? (
+                    <Kbd className="ml-auto">{item.chord}</Kbd>
+                  ) : null}
                 </CommandItem>
               ))}
             </CommandGroup>

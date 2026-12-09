@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { createIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
@@ -59,6 +59,16 @@ export function NewIssueDialog({
   triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+
+  // The keymap's `c` chord reaches this island by event — see
+  // workspace-keymap.tsx for why the coupling is loose on purpose.
+  useEffect(() => {
+    function onNewIssue() {
+      setOpen(true);
+    }
+    document.addEventListener("prism:new-issue", onNewIssue);
+    return () => document.removeEventListener("prism:new-issue", onNewIssue);
+  }, []);
   const [labels, setLabels] = useState<string[]>([]);
   const form = useForm<CreateIssueValues>({
     resolver: zodResolver(createIssueSchema),
