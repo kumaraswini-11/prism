@@ -4,7 +4,12 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { createComment, deleteComment } from "@/data/comment";
-import { createIssue, deleteIssue, updateIssue } from "@/data/issue";
+import {
+  createIssue,
+  deleteIssue,
+  reorderIssue,
+  updateIssue,
+} from "@/data/issue-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import {
   createCommentSchema,
@@ -135,6 +140,41 @@ export async function deleteCommentAction(slug: string, commentId: unknown) {
     });
     refresh();
     return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const reorderIssueSchema = z.object({
+  issueId: z.string().min(1),
+  stateId: z.string().min(1),
+  beforeKey: z.string().nullable(),
+  afterKey: z.string().nullable(),
+});
+
+// The board's write endpoint. Neighbor keys — never indexes — cross the
+// boundary; the server owns key generation, validation, and the atomic
+// state+position write. Refresh is deliberately absent: the board carries
+// its own optimistic ordering and revalidating a drag per keystroke-cost
+// would tax every drag with a full page rerun. Errors roll back client-side.
+export async function reorderIssueAction(slug: string, values: unknown) {
+  const parsed = reorderIssueSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: "That move is not valid." };
+  }
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      issue: ["update"],
+    });
+    const result = await reorderIssue({
+      organizationId: workspace.id,
+      issueId: parsed.data.issueId,
+      actorId: session.user.id,
+      stateId: parsed.data.stateId,
+      beforeKey: parsed.data.beforeKey,
+      afterKey: parsed.data.afterKey,
+    });
+    return { ok: true as const, orderKey: result.orderKey };
   } catch (error) {
     return toActionError(error);
   }

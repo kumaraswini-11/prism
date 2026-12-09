@@ -98,7 +98,7 @@ export default function WorkspaceSlugLayout({
   params: Promise<{ workspaceSlug: string }>;
 }) {
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-svh">
       <Suspense fallback={<WorkspaceSidebarSkeleton />}>
         <WorkspaceSidebar params={params} />
       </Suspense>
@@ -115,7 +115,9 @@ export default function WorkspaceSlugLayout({
             </Suspense>
           </div>
         </header>
-        <div className="flex-1 p-6">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

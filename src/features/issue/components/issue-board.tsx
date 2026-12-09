@@ -1,0 +1,173 @@
+"use client";
+
+import { generateKeyBetween } from "fractional-indexing";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { reorderIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
+import { Kanban, type KanbanMoveEvent } from "@/components/kanban/kanban";
+import { toast } from "@/components/shadcn-ui/toast";
+import {
+  type BoardCardData,
+  type BoardMovePosition,
+  type BoardStateColumn,
+  IssueBoardCard,
+} from "@/features/issue/components/issue-board-card";
+import { StateIcon } from "@/features/issue/components/state-icon";
+
+// The issue board is a thin domain adapter over the generic kanban
+// primitive. It owns everything the primitive deliberately does not:
+// ordering semantics (fractional keys in one team keyspace), optimistic
+// state, no-op detection, persistence, and rollback. The primitive owns
+// drag mechanics and reports positional events — neighbor ids, never keys.
+//
+// One board, one manual order: cards sort by (orderKey, number) inside
+// state-filtered columns. The server generates the SAME key the client
+// generates optimistically — the library is deterministic given identical
+// inputs, so a confirmed write is a no-op diff. On failure the pre-move
+// snapshot is restored wholesale.
+function sortByOrder(issues: BoardCardData[]): BoardCardData[] {
+  return [...issues].sort((a, b) => {
+    if (a.orderKey !== b.orderKey) {
+      return a.orderKey < b.orderKey ? -1 : 1;
+    }
+    return a.number - b.number;
+  });
+}
+
+export function IssueBoard({
+  issues,
+  states,
+  workspaceSlug,
+}: {
+  issues: BoardCardData[];
+  states: BoardStateColumn[];
+  workspaceSlug: string;
+}) {
+  const [items, setItems] = useState(() => sortByOrder(issues));
+  // Server refreshes replace the prop — optimistic order must yield to
+  // confirmed truth, never fight it.
+  useEffect(() => setItems(sortByOrder(issues)), [issues]);
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  const applyMove = useCallback(
+    (
+      issueId: string,
+      targetStateId: string,
+      anchor: { beforeKey: string | null; afterKey: string | null },
+    ) => {
+      const snapshot = itemsRef.current;
+      const orderKey = generateKeyBetween(anchor.beforeKey, anchor.afterKey);
+      setItems(
+        itemsRef.current.map((item) =>
+          item.id === issueId
+            ? { ...item, stateId: targetStateId, orderKey }
+            : item,
+        ),
+      );
+      void reorderIssueAction(workspaceSlug, {
+        issueId,
+        stateId: targetStateId,
+        beforeKey: anchor.beforeKey,
+        afterKey: anchor.afterKey,
+      }).then((result) => {
+        if ("error" in result && result.error) {
+          setItems(snapshot);
+          toast.add({
+            title: "Couldn't move the issue",
+            description:
+              typeof result.error === "string"
+                ? result.error
+                : "The move was not saved.",
+          });
+        }
+      });
+    },
+    [workspaceSlug],
+  );
+
+  // Positional events from the primitive resolve through the same path as
+  // menu moves: neighbor ids → neighbor keys → optimistic write.
+  const handleMove = useCallback(
+    (event: KanbanMoveEvent) => {
+      const keyOf = (id: string | null) =>
+        id === null
+          ? null
+          : (itemsRef.current.find((item) => item.id === id)?.orderKey ?? null);
+      const beforeKey = keyOf(event.beforeItemId);
+      const afterKey = keyOf(event.afterItemId);
+
+      // No-op guard: simulate the ordering and compare — position noise in
+      // the audit log is a real cost, and drops that change nothing visible
+      // must not write.
+      const orderKey = generateKeyBetween(beforeKey, afterKey);
+      const simulated = itemsRef.current.map((item) =>
+        item.id === event.itemId
+          ? { ...item, stateId: event.columnId, orderKey }
+          : item,
+      );
+      const sequence = (list: BoardCardData[]) =>
+        sortByOrder(list)
+          .map((item) => `${item.stateId}:${item.id}`)
+          .join("|");
+      if (sequence(itemsRef.current) === sequence(simulated)) {
+        return;
+      }
+      applyMove(event.itemId, event.columnId, { beforeKey, afterKey });
+    },
+    [applyMove],
+  );
+
+  // The move-to menu path — top/bottom of a column, keyboard-operable.
+  // Same write path as drag: positional intent → key anchor → applyMove.
+  const moveToPosition = useCallback(
+    (issueId: string, targetStateId: string, position: BoardMovePosition) => {
+      const column = sortByOrder(
+        itemsRef.current.filter(
+          (item) => item.stateId === targetStateId && item.id !== issueId,
+        ),
+      );
+      const anchor =
+        position === "top"
+          ? { beforeKey: null, afterKey: column[0]?.orderKey ?? null }
+          : {
+              beforeKey: column[column.length - 1]?.orderKey ?? null,
+              afterKey: null,
+            };
+      applyMove(issueId, targetStateId, anchor);
+    },
+    [applyMove],
+  );
+
+  return (
+    <Kanban
+      className="min-h-0 flex-1"
+      columns={states}
+      items={items}
+      columnOf={(item) => item.stateId}
+      onMove={handleMove}
+      renderColumnHeader={(state, columnItems) => (
+        <header className="flex items-center gap-2">
+          <StateIcon category={state.category} color={state.color} />
+          <h2 className="text-sm font-medium">{state.name}</h2>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {columnItems.length}
+          </span>
+        </header>
+      )}
+      renderCard={(issue) => (
+        <IssueBoardCard
+          issue={issue}
+          states={states}
+          workspaceSlug={workspaceSlug}
+          onMove={moveToPosition}
+        />
+      )}
+      columnAriaLabel={(state) => `${state.name} column`}
+      renderEmptyColumn={() => (
+        <p className="px-2 pt-2 text-xs text-muted-foreground">No issues</p>
+      )}
+    />
+  );
+}

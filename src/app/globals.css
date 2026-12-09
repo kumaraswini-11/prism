@@ -154,3 +154,27 @@
     isolation: isolate;
   }
 }
+
+/* Thin, quiet scrollbars — the native overlay-less scrollbar on Windows is a
+   loud chrome intrusion in an otherwise quiet surface. Applied where scrolling
+   is a first-class interaction (boards, columns); color derives from the
+   theme so it stays quiet in both modes. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent)
+    transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 25%, transparent);
+    border-radius: 3px;
+  }
+}
