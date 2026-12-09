@@ -4,6 +4,7 @@
 export * from "./audit";
 export * from "./auth";
 export * from "./comment";
+export * from "./cycle";
 export * from "./issue";
 export * from "./label";
 export * from "./project";

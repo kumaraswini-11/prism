@@ -6,6 +6,11 @@ import { getEntityTimeline } from "@/data/audit";
 import { requireSession } from "@/data/auth";
 import { getIssueComments } from "@/data/comment";
 import {
+  cycleDisplayName,
+  getCycleById,
+  getWorkspaceAssignableCycles,
+} from "@/data/cycle";
+import {
   getIssueByIdentifier,
   getParentSummary,
   getSubIssues,
@@ -48,6 +53,7 @@ async function IssueDetailContent({
     projects,
     workspaceLabels,
     workspaceTeams,
+    assignableCycles,
     comments,
     events,
     subIssues,
@@ -58,6 +64,7 @@ async function IssueDetailContent({
     getWorkspaceProjects(workspace.id),
     getWorkspaceLabels(workspace.id),
     getWorkspaceTeams(workspace.id),
+    getWorkspaceAssignableCycles(workspace.id),
     getIssueComments(workspace.id, issue.id),
     getEntityTimeline(workspace.id, "issue", issue.id),
     getSubIssues(workspace.id, issue.id),
@@ -93,6 +100,26 @@ async function IssueDetailContent({
       }),
     ),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  const teamCycles = assignableCycles.filter(
+    (cycle) => cycle.teamId === issue.teamId,
+  );
+  const cycleOptions = teamCycles.map((cycle) => ({
+    id: cycle.id,
+    name: cycleDisplayName(cycle),
+  }));
+  if (
+    issue.cycleId &&
+    !teamCycles.some((cycle) => cycle.id === issue.cycleId)
+  ) {
+    const linked = await getCycleById(workspace.id, issue.cycleId);
+    if (linked) {
+      cycleOptions.push({
+        id: linked.id,
+        name: `${cycleDisplayName(linked)} (completed)`,
+      });
+    }
+  }
 
   const isAdmin = role === "owner" || role === "admin";
 
@@ -131,6 +158,7 @@ async function IssueDetailContent({
           estimate: issue.estimate,
           assigneeId: issue.assigneeId,
           projectId: issue.projectId,
+          cycleId: issue.cycleId,
           dueDate: issue.dueDate,
           labels: issue.labels,
         }}
@@ -147,6 +175,7 @@ async function IssueDetailContent({
           image: member.image,
         }))}
         projects={projectOptions}
+        cycles={cycleOptions}
         availableLabels={workspaceLabels
           .filter(
             (label) => label.teamId === null || label.teamId === issue.teamId,
@@ -184,6 +213,11 @@ async function IssueDetailContent({
               projects: projects.map((project) => ({
                 id: project.id,
                 name: project.name,
+              })),
+              cycles: cycleOptions.map((cycle) => ({
+                id: cycle.id,
+                teamId: issue.teamId,
+                label: cycle.name,
               })),
             }}
           />

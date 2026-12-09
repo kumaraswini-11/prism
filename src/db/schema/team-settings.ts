@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   integer,
   pgTable,
@@ -29,6 +30,13 @@ export const teamSettings = pgTable(
     // computed from this key at read time, never stored.
     key: text("key").notNull(),
     lastIssueNumber: integer("last_issue_number").notNull().default(0),
+    // Cycle configuration (spec 005). Null cadence = cycles not configured
+    // for this team — completion is honestly blocked rather than guessing.
+    cycleCadenceWeeks: integer("cycle_cadence_weeks"),
+    cycleAutoCreate: boolean("cycle_auto_create").notNull().default(false),
+    // Same lock-target pattern as the issue counter: one row, one batch
+    // increment, no separate counter table.
+    lastCycleNumber: integer("last_cycle_number").notNull().default(0),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

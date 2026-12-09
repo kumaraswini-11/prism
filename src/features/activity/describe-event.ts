@@ -64,6 +64,13 @@ function describeChange(change: Change): string {
       }
       return "removed this issue from its project";
     }
+    case "cycle": {
+      const to = snapshotName(change.to);
+      if (to) {
+        return `added this issue to ${to}`;
+      }
+      return "removed this issue from its cycle";
+    }
     case "priority": {
       const to =
         typeof change.to === "number" ? PRIORITY_LABELS[change.to] : null;
@@ -109,6 +116,24 @@ export function describeEvent(
       return [`updated project ${metadata.name ?? ""}`.trim()];
     case "project.archived":
       return [`archived project ${metadata.name ?? ""}`.trim()];
+    case "cycle.created":
+      return ["created a cycle"];
+    case "cycle.updated":
+      return ["edited a cycle"];
+    case "cycle.activated":
+      return ["activated a cycle"];
+    case "cycle.completed": {
+      const moved =
+        typeof metadata.movedIssueCount === "number"
+          ? metadata.movedIssueCount
+          : 0;
+      if (moved === 0) {
+        return ["completed a cycle — everything was done"];
+      }
+      return [
+        `completed a cycle — ${moved} unfinished ${moved === 1 ? "issue" : "issues"} rolled into the next one`,
+      ];
+    }
     case "issue.created": {
       if (context === "feed") {
         const title =

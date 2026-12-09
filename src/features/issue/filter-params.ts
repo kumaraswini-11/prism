@@ -12,7 +12,7 @@ import {
 // cannot drift because they share this single definition.
 //
 // Schema: ?state=<id,csv>&assignee=<userId,csv>&label=<id,csv>
-//         &priority=<0-4,csv>&project=<id>&sort=<field>-<asc|desc>
+//         &priority=<0-4,csv>&project=<id>&cycle=<id>&sort=<field>-<asc|desc>
 //         &display=<list|board>
 // Absent param = unfiltered. `view` (saved views) joins in Movement 3.5.
 
@@ -22,6 +22,7 @@ export const filterParsers = {
   label: parseAsArrayOf(parseAsString),
   priority: parseAsArrayOf(parseAsInteger),
   project: parseAsString,
+  cycle: parseAsString,
   sort: parseAsString,
   display: parseAsString,
 };
@@ -34,6 +35,7 @@ export type IssueFilters = {
   label: string[] | null;
   priority: number[] | null;
   project: string | null;
+  cycle: string | null;
   sort: string | null;
   display: string | null;
 };
@@ -56,6 +58,7 @@ export function parseIssueFilters(
       normalize(searchParams.priority) ?? "",
     ),
     project: filterParsers.project.parse(normalize(searchParams.project) ?? ""),
+    cycle: filterParsers.cycle.parse(normalize(searchParams.cycle) ?? ""),
     sort: filterParsers.sort.parse(normalize(searchParams.sort) ?? ""),
     display: filterParsers.display.parse(normalize(searchParams.display) ?? ""),
   };
@@ -69,6 +72,7 @@ export function activeFilterCount(filters: IssueFilters): number {
   if (filters.label?.length) count += 1;
   if (filters.priority?.length) count += 1;
   if (filters.project) count += 1;
+  if (filters.cycle) count += 1;
   return count;
 }
 
@@ -85,6 +89,7 @@ export function normalizeForSerialization(filters: IssueFilters) {
     label: cleanArray(filters.label),
     priority: cleanArray(filters.priority),
     project: filters.project || null,
+    cycle: filters.cycle || null,
     sort: filters.sort || null,
     display: filters.display || null,
   };

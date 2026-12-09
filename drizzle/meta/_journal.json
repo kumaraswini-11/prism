@@ -43,6 +43,13 @@
       "when": 1796832283055,
       "tag": "0005_legal_the_spike",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796842622138,
+      "tag": "0006_conscious_sinister_six",
+      "breakpoints": true
     }
   ]
 }

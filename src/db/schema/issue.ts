@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { organization, user } from "./auth";
+import { cycle } from "./cycle";
 import { label } from "./label";
 import { project } from "./project";
 import { teamSettings } from "./team-settings";
@@ -58,6 +59,7 @@ export const issue = pgTable(
       onDelete: "set null",
     }),
     projectId: text("project_id"),
+    cycleId: text("cycle_id"),
     parentId: text("parent_id"),
     // Fractional-index key (rocicorp v4) — one manual order per team,
     // shared by the board and the list. Backfilled in migration 0004.
@@ -101,6 +103,14 @@ export const issue = pgTable(
       columns: [table.organizationId, table.projectId],
       foreignColumns: [project.organizationId, project.id],
     }),
+    // The cycle must belong to the issue's own team — a cycle from another
+    // team is rejected by the database. MATCH SIMPLE: null cycle_id skips
+    // the check. NO ACTION — cycle removal in v1 goes through completion,
+    // never deletion.
+    foreignKey({
+      columns: [table.teamId, table.cycleId],
+      foreignColumns: [cycle.teamId, cycle.id],
+    }),
     // Sub-issues: the parent must be in the same workspace (a different
     // team is allowed, as in Linear). NO ACTION — composite SET NULL would
     // null organization_id too, which is impossible, so deleteIssue
@@ -119,6 +129,7 @@ export const issue = pgTable(
     ),
     index("issue_org_assignee_idx").on(table.organizationId, table.assigneeId),
     index("issue_org_project_idx").on(table.organizationId, table.projectId),
+    index("issue_org_cycle_idx").on(table.organizationId, table.cycleId),
     index("issue_parent_idx").on(table.parentId),
   ],
 );

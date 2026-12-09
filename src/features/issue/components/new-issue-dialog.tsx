@@ -39,6 +39,7 @@ export type NewIssueData = {
   members: { userId: string; name: string }[];
   labels: { id: string; name: string; color: string; teamId: string | null }[];
   projects: { id: string; name: string }[];
+  cycles: { id: string; teamId: string; label: string }[];
 };
 
 // The workspace-wide create surface. Team is preselected from context when
@@ -88,6 +89,9 @@ export function NewIssueDialog({
   const availableLabels = data.labels.filter(
     (label) => label.teamId === null || label.teamId === teamId,
   );
+  // Cycles are team-scoped like labels — the picker mirrors the write-path
+  // invariant so an impossible selection cannot even be offered.
+  const teamCycles = data.cycles.filter((cycle) => cycle.teamId === teamId);
 
   async function onSubmit(values: CreateIssueValues) {
     const result = await createIssueAction(workspaceSlug, {
@@ -165,7 +169,10 @@ export function NewIssueDialog({
                 <Select
                   items={teamItems}
                   value={field.value}
-                  onValueChange={field.onChange}
+                  onValueChange={(value) => {
+                    field.onChange(value);
+                    form.setValue("cycleId", null);
+                  }}
                   disabled={data.teams.length <= 1 || Boolean(parentId)}
                 >
                   <SelectTrigger size="sm" className="w-36" aria-label="Team">
@@ -181,6 +188,41 @@ export function NewIssueDialog({
                 </Select>
               )}
             />
+            {teamCycles.length > 0 ? (
+              <Controller
+                name="cycleId"
+                control={form.control}
+                render={({ field }) => (
+                  <Select
+                    items={[
+                      { value: "", label: "No cycle" },
+                      ...teamCycles.map((cycle) => ({
+                        value: cycle.id,
+                        label: cycle.label,
+                      })),
+                    ]}
+                    value={field.value ?? ""}
+                    onValueChange={(value) => field.onChange(value || null)}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-36"
+                      aria-label="Cycle"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">No cycle</SelectItem>
+                      {teamCycles.map((cycle) => (
+                        <SelectItem key={cycle.id} value={cycle.id}>
+                          {cycle.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            ) : null}
             <Controller
               name="priority"
               control={form.control}

@@ -8,6 +8,7 @@ import {
   Flag,
   Folder,
   ListFilter,
+  Repeat,
   Tag,
   X,
 } from "lucide-react";
@@ -48,9 +49,16 @@ export type FilterBarData = {
   }[];
   labels: { id: string; name: string; color: string }[];
   projects: { id: string; name: string }[];
+  cycles: { id: string; name: string }[];
 };
 
-type DimensionKey = "state" | "assignee" | "label" | "priority" | "project";
+type DimensionKey =
+  | "state"
+  | "assignee"
+  | "label"
+  | "priority"
+  | "project"
+  | "cycle";
 
 type Value = {
   id: string;
@@ -184,6 +192,21 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
         .filter((project) => project.id === filters.project)
         .map((project) => project.name),
     },
+    {
+      key: "cycle",
+      name: "Cycle",
+      icon: <Repeat className="size-3.5" aria-hidden />,
+      values: data.cycles.map((cycle) => ({
+        id: cycle.id,
+        name: cycle.name,
+      })),
+      isSelected: (id) => filters.cycle === id,
+      onToggle: (id) =>
+        void setFilters({ cycle: filters.cycle === id ? null : id }),
+      selectedNames: data.cycles
+        .filter((cycle) => cycle.id === filters.cycle)
+        .map((cycle) => cycle.name),
+    },
   ];
 
   const active = dimensions.filter((dim) => dim.selectedNames.length > 0);
@@ -195,6 +218,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
       label: null,
       priority: null,
       project: null,
+      cycle: null,
     });
 
   const openAt = (key: DimensionKey) => {

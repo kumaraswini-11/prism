@@ -8,6 +8,7 @@ import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
 import { db } from "@/db";
 import {
+  cycle,
   issue,
   issueLabel,
   label,
@@ -103,6 +104,30 @@ async function assertTeamInWorkspace(organizationId: string, teamId: string) {
   }
 }
 
+// A cycle can only hold issues of its own team — the composite FK rejects
+// cross-team rows at the database; this check exists for the honest error.
+async function assertCycleInTeam(
+  teamId: string,
+  cycleId: string | null | undefined,
+) {
+  if (!cycleId) {
+    return;
+  }
+  const rows = await db
+    .select({ id: cycle.id, status: cycle.status })
+    .from(cycle)
+    .where(and(eq(cycle.teamId, teamId), eq(cycle.id, cycleId)))
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError("That cycle does not belong to this team.");
+  }
+  if (rows[0].status === "completed") {
+    throw new DomainValidationError(
+      "That cycle is completed — done issues stay in it as the record, but no new work can be added.",
+    );
+  }
+}
+
 async function assertProjectInWorkspace(
   organizationId: string,
   projectId: string | null | undefined,
@@ -170,6 +195,7 @@ export type CreateIssueInput = {
   estimate?: number | null;
   assigneeId?: string | null;
   projectId?: string | null;
+  cycleId?: string | null;
   parentId?: string | null;
   dueDate?: string | null;
   labelIds?: string[];
@@ -194,6 +220,7 @@ export async function createIssue(input: CreateIssueInput) {
     assertAssigneeIsMember(input.organizationId, input.assigneeId),
     assertValidLabelIds(input.organizationId, input.teamId, labelIds),
     assertProjectInWorkspace(input.organizationId, input.projectId),
+    assertCycleInTeam(input.teamId, input.cycleId),
     assertParentInWorkspace(input.organizationId, input.parentId),
   ]);
 
@@ -250,6 +277,7 @@ export async function createIssue(input: CreateIssueInput) {
       assigneeId: input.assigneeId ?? null,
       creatorId: input.actorId,
       projectId: input.projectId ?? null,
+      cycleId: input.cycleId ?? null,
       parentId: input.parentId ?? null,
       dueDate: input.dueDate ?? null,
       orderKey,
@@ -339,6 +367,7 @@ export type UpdateIssueInput = {
   estimate?: number | null;
   assigneeId?: string | null;
   projectId?: string | null;
+  cycleId?: string | null;
   dueDate?: string | null;
   labelIds?: string[];
 };
@@ -613,6 +642,40 @@ export async function updateIssue(input: UpdateIssueInput) {
         : null,
       to: input.projectId
         ? { id: input.projectId, name: nameOf(input.projectId) }
+        : null,
+    });
+  }
+
+  if (input.cycleId !== undefined && input.cycleId !== existing.cycleId) {
+    await assertCycleInTeam(existing.teamId, input.cycleId);
+    const ids = [existing.cycleId, input.cycleId].filter(
+      (idValue): idValue is string => typeof idValue === "string",
+    );
+    const rows = ids.length
+      ? await db
+          .select({ id: cycle.id, number: cycle.number, name: cycle.name })
+          .from(cycle)
+          .where(inArray(cycle.id, ids))
+      : [];
+    const labelOf = (idValue: string | null) => {
+      if (!idValue) {
+        return null;
+      }
+      const found = rows.find((r) => r.id === idValue);
+      return found
+        ? found.name
+          ? `${found.name} ${found.number}`
+          : `Cycle ${found.number}`
+        : "A deleted cycle";
+    };
+    set.cycleId = input.cycleId;
+    changes.push({
+      field: "cycle",
+      from: existing.cycleId
+        ? { id: existing.cycleId, name: labelOf(existing.cycleId) }
+        : null,
+      to: input.cycleId
+        ? { id: input.cycleId, name: labelOf(input.cycleId) }
         : null,
     });
   }

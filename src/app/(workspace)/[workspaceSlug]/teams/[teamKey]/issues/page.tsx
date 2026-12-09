@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
+import { cycleDisplayName, getTeamCycles } from "@/data/cycle";
 import { getTeamIssues } from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
@@ -41,21 +42,24 @@ async function TeamIssuesContent({
       filters.assignee?.length ||
       filters.label?.length ||
       filters.priority?.length ||
-      filters.project,
+      filters.project ||
+      filters.cycle,
   );
   const workspace = await requireWorkspaceAccess(workspaceSlug);
   const team = await requireTeamByKey(workspace.id, teamKey);
   if (!team) {
     notFound();
   }
-  const [issues, states, members, labels, projects, views] = await Promise.all([
-    getTeamIssues(workspace.id, team.id, filters),
-    getTeamWorkflowStates(team.id),
-    getWorkspaceMembers(workspace.id),
-    getWorkspaceLabels(workspace.id),
-    getWorkspaceProjects(workspace.id),
-    getTeamViews(workspace.id, team.id),
-  ]);
+  const [issues, states, members, labels, projects, views, allTeamCycles] =
+    await Promise.all([
+      getTeamIssues(workspace.id, team.id, filters),
+      getTeamWorkflowStates(team.id),
+      getWorkspaceMembers(workspace.id),
+      getWorkspaceLabels(workspace.id),
+      getWorkspaceProjects(workspace.id),
+      getTeamViews(workspace.id, team.id),
+      getTeamCycles(workspace.id, team.id),
+    ]);
   const session = await requireSession();
   const role = await getMemberRole(workspace.id, session.user.id);
   // View deletion is owner/admin-grade by the permission map — showing the
@@ -99,6 +103,10 @@ async function TeamIssuesContent({
               projects: projects.map((project) => ({
                 id: project.id,
                 name: project.name,
+              })),
+              cycles: allTeamCycles.map((cycle) => ({
+                id: cycle.id,
+                name: cycleDisplayName(cycle),
               })),
             }}
           />

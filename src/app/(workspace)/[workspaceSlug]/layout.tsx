@@ -6,6 +6,7 @@ import {
   SidebarTrigger,
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
+import { cycleDisplayName, getWorkspaceAssignableCycles } from "@/data/cycle";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
@@ -53,11 +54,12 @@ async function NewIssueIsland({
   if (!workspace) {
     return null;
   }
-  const [teams, members, labels, projects] = await Promise.all([
+  const [teams, members, labels, projects, cycles] = await Promise.all([
     getWorkspaceTeams(workspace.id),
     getWorkspaceMembers(workspace.id),
     getWorkspaceLabels(workspace.id),
     getWorkspaceProjects(workspace.id),
+    getWorkspaceAssignableCycles(workspace.id),
   ]);
   if (teams.length === 0) {
     return null;
@@ -79,6 +81,11 @@ async function NewIssueIsland({
         projects: projects.map((project) => ({
           id: project.id,
           name: project.name,
+        })),
+        cycles: cycles.map((cycle) => ({
+          id: cycle.id,
+          teamId: cycle.teamId,
+          label: cycleDisplayName(cycle),
         })),
       }}
     />

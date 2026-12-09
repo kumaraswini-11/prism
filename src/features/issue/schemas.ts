@@ -25,6 +25,7 @@ export const createIssueSchema = z.object({
   estimate: estimateSchema,
   assigneeId: z.string().nullable().optional(),
   projectId: z.string().nullable().optional(),
+  cycleId: z.string().optional().nullable(),
   parentId: z.string().nullable().optional(),
   dueDate: z
     .string()

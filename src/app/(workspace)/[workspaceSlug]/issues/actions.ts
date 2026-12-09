@@ -45,6 +45,7 @@ export async function createIssueAction(slug: string, values: unknown) {
       estimate: parsed.data.estimate ?? null,
       assigneeId: parsed.data.assigneeId ?? null,
       projectId: parsed.data.projectId ?? null,
+      cycleId: parsed.data.cycleId ?? null,
       parentId: parsed.data.parentId ?? null,
       dueDate: parsed.data.dueDate || null,
       labelIds: parsed.data.labelIds,

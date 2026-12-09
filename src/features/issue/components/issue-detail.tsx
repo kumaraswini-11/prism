@@ -54,6 +54,7 @@ export type IssueDetailData = {
   estimate: number | null;
   assigneeId: string | null;
   projectId: string | null;
+  cycleId: string | null;
   dueDate: string | null;
   labels: { id: string; name: string; color: string }[];
 };
@@ -98,6 +99,7 @@ export function IssueDetail({
   states,
   members,
   projects,
+  cycles,
   availableLabels,
   parent,
   canDelete,
@@ -107,6 +109,7 @@ export function IssueDetail({
   states: StateOption[];
   members: MemberOption[];
   projects: ProjectOption[];
+  cycles: { id: string; name: string }[];
   availableLabels: { id: string; name: string; color: string }[];
   parent: { id: string; teamKey: string; number: number; title: string } | null;
   canDelete: boolean;
@@ -359,6 +362,35 @@ export function IssueDetail({
             </SelectContent>
           </Select>
         </PropertyRow>
+
+        {cycles.length > 0 ? (
+          <PropertyRow label="Cycle">
+            <Select
+              items={[
+                { value: "", label: "No cycle" },
+                ...cycles.map((cycle) => ({
+                  value: cycle.id,
+                  label: cycle.name,
+                })),
+              ]}
+              value={issue.cycleId ?? ""}
+              onValueChange={(value) => update({ cycleId: value || null })}
+              disabled={isPending}
+            >
+              <SelectTrigger aria-label="Cycle" size="sm" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">No cycle</SelectItem>
+                {cycles.map((cycle) => (
+                  <SelectItem key={cycle.id} value={cycle.id}>
+                    {cycle.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </PropertyRow>
+        ) : null}
 
         {availableLabels.length > 0 ? (
           <PropertyRow label="Labels">

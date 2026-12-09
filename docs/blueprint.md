@@ -1,5 +1,9 @@
 # Prism Product Blueprint
 
+<!-- markdownlint-disable MD025 -->
+<!-- MD025 disabled intentionally: this document uses `#` headings as numbered
+     chapter markers (a book-chapter structure), not as repeated titles. -->
+
 **Document status:** Foundational product and engineering blueprint  
 **Audience:** Product owner, engineers, designers, future contributors, and AI coding agents  
 **Purpose:** Single source of truth for what Prism is, what it will include, how it will be built, how the parts connect, and how work should be phased.
@@ -2396,6 +2400,15 @@ Production eventually needs:
 # 14. Implementation roadmap
 
 The roadmap is ordered so every phase creates a reliable foundation for the next.
+
+> **Amendment (2026-12-09):** for the v1 release slice, this phase ordering is
+> superseded by `docs/spec/005-release-shape.md`. The owner simplified the
+> scope in a post-audit brainstorm: team sidebar = Issues + Cycles only;
+> views = list + board only; backlog/triage are states rather than screens;
+> milestones, calendar, timeline, and table-as-separate-view are cut from v1;
+> build order is Cycles → Projects → Settings → Workspace home. This document
+> remains the long-term vision; spec 005 defines what "complete" means for
+> the first release.
 
 ## Phase 0 — architecture lock and project hygiene
 

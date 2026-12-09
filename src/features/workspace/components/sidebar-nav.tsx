@@ -113,6 +113,8 @@ export function SidebarNav({
             {teams.map((team) => {
               const issuesHref =
                 `/${workspaceSlug}/teams/${team.key}/issues` as import("next").Route;
+              const cyclesHref =
+                `/${workspaceSlug}/teams/${team.key}/cycles` as import("next").Route;
               const active = pathname.startsWith(
                 `/${workspaceSlug}/teams/${team.key}`,
               );
@@ -143,6 +145,14 @@ export function SidebarNav({
                             isActive={pathname === issuesHref}
                           >
                             Issues
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton
+                            render={<Link href={cyclesHref} />}
+                            isActive={pathname === cyclesHref}
+                          >
+                            Cycles
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
                       </SidebarMenuSub>

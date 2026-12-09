@@ -35,6 +35,7 @@ type IssueRow = {
   assigneeName: string | null;
   assigneeImage: string | null;
   projectId: string | null;
+  cycleId: string | null;
   parentId: string | null;
   updatedAt: Date;
 };
@@ -57,6 +58,7 @@ function issueRowSelection() {
     assigneeName: user.name,
     assigneeImage: user.image,
     projectId: issue.projectId,
+    cycleId: issue.cycleId,
     parentId: issue.parentId,
     updatedAt: issue.updatedAt,
   };
@@ -112,6 +114,7 @@ export type TeamIssueFilters = {
   label?: string[] | null;
   priority?: number[] | null;
   project?: string | null;
+  cycle?: string | null;
 };
 
 export const getTeamIssues = cache(
@@ -135,6 +138,9 @@ export const getTeamIssues = cache(
     }
     if (filters?.project) {
       conditions.push(eq(issue.projectId, filters.project));
+    }
+    if (filters?.cycle) {
+      conditions.push(eq(issue.cycleId, filters.cycle));
     }
     if (filters?.label?.length) {
       conditions.push(
