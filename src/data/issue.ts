@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db";
@@ -160,6 +160,73 @@ export const getTeamIssues = cache(
       .leftJoin(user, eq(user.id, issue.assigneeId))
       .where(and(...conditions))
       .orderBy(asc(issue.orderKey), asc(issue.number));
+    return attachLabels(rows satisfies IssueRow[]);
+  },
+);
+
+// The personal surface reads — workspace-wide, anchored on the user rather
+// than a team. Assigned excludes terminal categories entirely: completed or
+// canceled work is no longer on anyone's plate, and the empty state can then
+// honestly say so. Created windows to the recent 50 — the stated scale
+// answer (spec 004): assigned load is naturally bounded, created history is
+// not, and the probe evidence puts 50 rows far inside the comfort band.
+const TERMINAL_CATEGORIES = ["completed", "canceled"] as const;
+
+export const getAssignedIssues = cache(
+  async (organizationId: string, userId: string) => {
+    const rows = await db
+      .select(issueRowSelection())
+      .from(issue)
+      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+      .innerJoin(
+        workflowState,
+        and(
+          eq(workflowState.id, issue.stateId),
+          eq(workflowState.teamId, issue.teamId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, issue.assigneeId))
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          eq(issue.assigneeId, userId),
+          notInArray(workflowState.category, [...TERMINAL_CATEGORIES]),
+        ),
+      )
+      .orderBy(
+        // The focus ordering: priority first (urgent high, none last),
+        // then earliest due date, then the board order as the stable tail.
+        sql`case when ${issue.priority} = 0 then 5 else ${issue.priority} end`,
+        asc(issue.dueDate),
+        asc(issue.orderKey),
+        asc(issue.number),
+      );
+    return attachLabels(rows satisfies IssueRow[]);
+  },
+);
+
+export const getCreatedIssues = cache(
+  async (organizationId: string, userId: string) => {
+    const rows = await db
+      .select(issueRowSelection())
+      .from(issue)
+      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+      .innerJoin(
+        workflowState,
+        and(
+          eq(workflowState.id, issue.stateId),
+          eq(workflowState.teamId, issue.teamId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, issue.assigneeId))
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          eq(issue.creatorId, userId),
+        ),
+      )
+      .orderBy(desc(issue.createdAt))
+      .limit(50);
     return attachLabels(rows satisfies IssueRow[]);
   },
 );

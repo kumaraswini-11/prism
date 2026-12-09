@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronRight, FolderKanban, Home, Users } from "lucide-react";
+import {
+  ChevronRight,
+  CircleUserRound,
+  FolderKanban,
+  Home,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -42,6 +48,12 @@ export function SidebarNav({
 
   const items = [
     { title: "Home", href: `/${workspaceSlug}`, icon: Home, exact: true },
+    {
+      title: "My Work",
+      href: `/${workspaceSlug}/my-work`,
+      icon: CircleUserRound,
+      exact: false,
+    },
     {
       title: "Members",
       href: `/${workspaceSlug}/settings/members`,

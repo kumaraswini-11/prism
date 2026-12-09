@@ -10,7 +10,7 @@ import { StateIcon } from "@/features/issue/components/state-icon";
 import { LabelBadge } from "@/features/label/components/label-badge";
 import { formatDateShort } from "@/lib/utils";
 
-type IssueRow = Awaited<ReturnType<typeof getTeamIssues>>[number];
+export type IssueRow = Awaited<ReturnType<typeof getTeamIssues>>[number];
 
 function dueDateLabel(dueDate: string | null): string | null {
   return dueDate ? formatDateShort(dueDate) : null;
@@ -19,7 +19,13 @@ function dueDateLabel(dueDate: string | null): string | null {
 // The dense row is the unit of work scanning: priority, state, identifier,
 // title, labels, assignee, due date — one line, everything glanceable,
 // nothing decorative. The whole row is the link to the canonical detail.
-function IssueListRow({ issue, href }: { issue: IssueRow; href: string }) {
+export function IssueListRow({
+  issue,
+  href,
+}: {
+  issue: IssueRow;
+  href: string;
+}) {
   const due = dueDateLabel(issue.dueDate);
   return (
     <li>
