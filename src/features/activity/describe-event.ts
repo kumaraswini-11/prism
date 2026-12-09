@@ -1,0 +1,133 @@
+import { PRIORITY_LABELS } from "@/features/issue/priority";
+
+// Turns audit events into human sentences — exactly one place knows how to
+// phrase them (the audit schema stores structured facts; new action types
+// extend this map, never the schema). Shared by the workspace activity feed
+// and the issue timeline, which is why it lives outside both features.
+//
+// Returns a list of phrases: an issue.updated event can carry several
+// changes, and each is its own honest sentence. Phrases are written to
+// follow an actor name — "Alice" + "moved this issue from Backlog to Done".
+
+type DescribableEvent = {
+  action: string;
+  metadata: unknown;
+};
+
+type Change = {
+  field?: string;
+  from?: unknown;
+  to?: unknown;
+};
+
+function snapshotName(value: unknown): string | null {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    typeof (value as { name: unknown }).name === "string"
+  ) {
+    return (value as { name: string }).name;
+  }
+  return null;
+}
+
+function describeChange(change: Change): string {
+  switch (change.field) {
+    case "title":
+      return "renamed this issue";
+    case "description":
+      return "edited the description";
+    case "state": {
+      const from = snapshotName(change.from);
+      const to = snapshotName(change.to);
+      if (from && to) {
+        return `moved this issue from ${from} to ${to}`;
+      }
+      return "moved this issue";
+    }
+    case "assignee": {
+      const to = snapshotName(change.to);
+      const from = snapshotName(change.from);
+      if (to) {
+        return `assigned this issue to ${to}`;
+      }
+      if (from) {
+        return `unassigned ${from}`;
+      }
+      return "changed the assignee";
+    }
+    case "project": {
+      const to = snapshotName(change.to);
+      if (to) {
+        return `added this issue to project ${to}`;
+      }
+      return "removed this issue from its project";
+    }
+    case "priority": {
+      const to =
+        typeof change.to === "number" ? PRIORITY_LABELS[change.to] : null;
+      return to ? `set the priority to ${to}` : "changed the priority";
+    }
+    case "estimate":
+      return change.to
+        ? `estimated this issue at ${change.to} points`
+        : "cleared the estimate";
+    case "dueDate":
+      return change.to ? "set a due date" : "cleared the due date";
+    case "labels":
+      return "updated the labels";
+    default:
+      return "updated this issue";
+  }
+}
+
+export function describeEvent(event: DescribableEvent): string[] {
+  const metadata = (event.metadata ?? {}) as Record<string, unknown>;
+  switch (event.action) {
+    case "workspace.created":
+      return ["created this workspace"];
+    case "member.invited":
+      return [
+        `invited ${metadata.email ?? "someone"}${metadata.role ? ` as ${metadata.role}` : ""}`,
+      ];
+    case "member.joined":
+      return ["joined the workspace"];
+    case "member.removed":
+      return ["removed a member"];
+    case "team.created":
+      return [`created team ${metadata.name ?? ""}`.trim()];
+    case "project.created":
+      return [`created project ${metadata.name ?? ""}`.trim()];
+    case "project.updated":
+      return [`updated project ${metadata.name ?? ""}`.trim()];
+    case "project.archived":
+      return [`archived project ${metadata.name ?? ""}`.trim()];
+    case "issue.created":
+      return [`created this issue`];
+    case "issue.deleted": {
+      const identifier =
+        typeof metadata.identifier === "string"
+          ? metadata.identifier
+          : "an issue";
+      const title =
+        typeof metadata.title === "string" ? ` "${metadata.title}"` : "";
+      return [`deleted issue ${identifier}${title}`];
+    }
+    case "issue.updated": {
+      const changes = Array.isArray(metadata.changes)
+        ? (metadata.changes as Change[])
+        : [];
+      if (changes.length === 0) {
+        return ["updated this issue"];
+      }
+      return changes.map(describeChange);
+    }
+    case "comment.created":
+      return ["commented"];
+    default:
+      // Unknown future actions degrade honestly — the raw action string is
+      // more useful than silence while the product is young.
+      return [event.action.split(".").join(" ")];
+  }
+}

@@ -3,3 +3,9 @@
 // hand-edit it; domain tables live in their own modules alongside.
 export * from "./audit";
 export * from "./auth";
+export * from "./comment";
+export * from "./issue";
+export * from "./label";
+export * from "./project";
+export * from "./team-settings";
+export * from "./workflow";

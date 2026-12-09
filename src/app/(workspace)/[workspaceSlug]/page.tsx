@@ -6,7 +6,8 @@ import { GenericAvatar } from "@/components/generic-avatar";
 import { buttonVariants } from "@/components/shadcn-ui/button";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getRecentActivity } from "@/data/audit";
-import { getWorkspaceTeams, requireWorkspaceAccess } from "@/data/workspace";
+import { getWorkspaceTeams } from "@/data/team";
+import { requireWorkspaceAccess } from "@/data/workspace";
 import { ActivityFeed } from "@/features/workspace/components/activity-feed";
 
 // cacheComponents: request-time access lives inside Suspense — the shell

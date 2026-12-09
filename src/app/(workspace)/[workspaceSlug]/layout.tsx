@@ -6,7 +6,11 @@ import {
   SidebarTrigger,
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
-import { getWorkspaceBySlug } from "@/data/workspace";
+import { getWorkspaceLabels } from "@/data/label";
+import { getWorkspaceProjects } from "@/data/project";
+import { getWorkspaceTeams } from "@/data/team";
+import { getWorkspaceBySlug, getWorkspaceMembers } from "@/data/workspace";
+import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
 import {
   WorkspaceSidebar,
@@ -28,6 +32,53 @@ async function HeaderContext({
   }
   return (
     <HeaderBreadcrumb workspaceName={workspace.name} workspaceSlug={slug} />
+  );
+}
+
+// The create surface in the header's reserved right zone. Picker data is
+// small, narrow, and cache()-deduped against the sidebar's own reads —
+// resolving it inside the layout costs one round of indexed queries, and
+// the dialog never fetches client-side. Hidden entirely when the workspace
+// has no team: a button that cannot create is a dead control.
+async function NewIssueIsland({
+  params,
+}: {
+  params: Promise<{ workspaceSlug: string }>;
+}) {
+  const { workspaceSlug: slug } = await params;
+  const workspace = await getWorkspaceBySlug(slug);
+  if (!workspace) {
+    return null;
+  }
+  const [teams, members, labels, projects] = await Promise.all([
+    getWorkspaceTeams(workspace.id),
+    getWorkspaceMembers(workspace.id),
+    getWorkspaceLabels(workspace.id),
+    getWorkspaceProjects(workspace.id),
+  ]);
+  if (teams.length === 0) {
+    return null;
+  }
+  return (
+    <NewIssueDialog
+      workspaceSlug={slug}
+      data={{
+        teams: teams.map((team) => ({
+          id: team.id,
+          name: team.name,
+          key: team.key,
+        })),
+        members: members.map((member) => ({
+          userId: member.userId,
+          name: member.name,
+        })),
+        labels,
+        projects: projects.map((project) => ({
+          id: project.id,
+          name: project.name,
+        })),
+      }}
+    />
   );
 }
 
@@ -58,6 +109,11 @@ export default function WorkspaceSlugLayout({
           <Suspense fallback={<Skeleton className="h-4 w-32" />}>
             <HeaderContext params={params} />
           </Suspense>
+          <div className="ml-auto">
+            <Suspense fallback={<Skeleton className="h-7 w-24" />}>
+              <NewIssueIsland params={params} />
+            </Suspense>
+          </div>
         </header>
         <div className="flex-1 p-6">{children}</div>
       </SidebarInset>

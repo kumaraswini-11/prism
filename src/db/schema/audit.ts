@@ -35,5 +35,13 @@ export const auditEvent = pgTable(
       table.organizationId,
       table.createdAt,
     ),
+    // The entity timeline shape: every event for one issue/project/team,
+    // merged with comments on the detail page.
+    index("audit_event_entity_idx").on(
+      table.organizationId,
+      table.entityType,
+      table.entityId,
+      table.createdAt,
+    ),
   ],
 );

@@ -15,6 +15,13 @@
       "when": 1796707003832,
       "tag": "0001_same_masque",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796748963487,
+      "tag": "0002_ancient_zeigeist",
+      "breakpoints": true
     }
   ]
 }

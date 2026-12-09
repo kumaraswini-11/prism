@@ -1,26 +1,36 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
 
-import { writeAuditEvent } from "@/data/audit";
 import { db } from "@/db";
+import { bootstrapTeamGraph, seedWorkspaceLabels } from "@/db/seed";
 import { env } from "@/env";
 import {
   sendOrganizationInvitationEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/email";
+import { ac, roles } from "@/lib/permissions";
 import { site } from "@/lib/site";
+
+// The data layer is server-only-poisoned, and the auth CLI evaluates this
+// config's module graph when generating the schema — a static import of
+// data/* makes `auth:generate` fail. Dynamic imports inside the hooks defer
+// evaluation to hook-execution time, which the CLI never reaches. Runtime
+// cost is zero: the module is cached after the first hook fires.
+type AuditEvent = Parameters<
+  typeof import("@/data/audit")["writeAuditEvent"]
+>[0];
 
 // Audit is observability, never a gate: a failure to write an event must
 // not fail the user-facing operation that produced it. The plugin awaits
 // these hooks, so an unguarded throw here surfaces as a broken invite or
 // removal even though the operation itself already succeeded.
-async function writeAuditEventSafely(
-  event: Parameters<typeof writeAuditEvent>[0],
-) {
+async function writeAuditEventSafely(event: AuditEvent) {
   try {
+    const { writeAuditEvent } = await import("@/data/audit");
     await writeAuditEvent(event);
   } catch (error) {
     console.error("[audit] failed to write event", event.action, error);
@@ -106,6 +116,10 @@ export const auth = betterAuth({
       // here must be mirrored on organizationClient or the client API
       // surface silently lacks team methods.
       teams: { enabled: true },
+      // One access controller for plugin and domain permissions alike —
+      // the defaults are merged inside lib/permissions, never replaced.
+      ac,
+      roles,
       organizationHooks: {
         // Default teams need no manual creation here: the plugin itself
         // auto-creates one (named after the organization) atomically with
@@ -115,6 +129,11 @@ export const auth = betterAuth({
         // second later). Duplicating that in this hook produced exactly
         // the double-team anomaly it was meant to prevent.
         afterCreateOrganization: async ({ organization: org, user }) => {
+          // Workspace labels seed here — Bug, Feature, Improvement, the
+          // set that replaces an issue type field. Unlike audit writes,
+          // bootstrap failures throw: a workspace without its labels is
+          // broken, and the backfill script repairs the orphan case.
+          await seedWorkspaceLabels(org.id);
           await writeAuditEventSafely({
             organizationId: org.id,
             actorId: user.id,
@@ -123,6 +142,38 @@ export const auth = betterAuth({
             entityId: org.id,
             metadata: { name: org.name, slug: org.slug },
           });
+        },
+        // The single bootstrap seam for a team's domain half: the plugin
+        // fires this for the auto-created default team and for createTeam
+        // alike (verified in dist), so team_settings + workflow states
+        // exist for every team through exactly one path — the lesson of
+        // the 002 duplicate-team bug. Throws on failure: a team without
+        // settings cannot number issues.
+        afterCreateTeam: async ({ team }) => {
+          await bootstrapTeamGraph({
+            id: team.id,
+            organizationId: team.organizationId,
+            name: team.name,
+          });
+          await writeAuditEventSafely({
+            organizationId: team.organizationId,
+            action: "team.created",
+            entityType: "team",
+            entityId: team.id,
+            metadata: { name: team.name },
+          });
+        },
+        // The database already refuses to delete a team that has issues
+        // (composite FK, NO ACTION) — this hook fires first so the user
+        // gets an honest message instead of a constraint error.
+        beforeDeleteTeam: async ({ team }) => {
+          const { countTeamIssues } = await import("@/data/team");
+          const issues = await countTeamIssues(team.id);
+          if (issues > 0) {
+            throw new APIError("FORBIDDEN", {
+              message: `This team still has ${issues} issue${issues === 1 ? "" : "s"}. Move or delete them before removing the team.`,
+            });
+          }
         },
         afterCreateInvitation: async ({ invitation, inviter }) => {
           await writeAuditEventSafely({

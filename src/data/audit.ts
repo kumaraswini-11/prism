@@ -1,23 +1,11 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { auditEvent, user } from "@/db/schema";
 
-// Synchronous by deliberate decision (plan 002 §2.3): at this scale the
-// insert cost is negligible and correctness beats cleverness — a fire-and-forget
-// write can be killed when a serverless response completes. Revisit with a
-// durable job queue when background infrastructure lands.
-export async function writeAuditEvent({
-  organizationId,
-  actorId,
-  action,
-  entityType,
-  entityId,
-  metadata,
-  actorType = "user",
-}: {
+export type AuditEventInput = {
   organizationId?: string | null;
   actorId?: string | null;
   action: string;
@@ -25,8 +13,23 @@ export async function writeAuditEvent({
   entityId?: string;
   metadata?: Record<string, unknown>;
   actorType?: "user" | "system" | "api";
-}) {
-  await db.insert(auditEvent).values({
+};
+
+// Unexecuted insert builder — domain mutations are atomic with their audit
+// event inside one db.batch (D11), so the write path composes statements
+// rather than awaiting them one at a time. Plugin hooks keep using
+// writeAuditEvent below, because they run after a committed plugin write
+// and cannot share its transaction.
+export function auditEventInsert({
+  organizationId,
+  actorId,
+  action,
+  entityType,
+  entityId,
+  metadata,
+  actorType = "user",
+}: AuditEventInput) {
+  return db.insert(auditEvent).values({
     id: crypto.randomUUID(),
     organizationId: organizationId ?? null,
     actorId: actorId ?? null,
@@ -36,6 +39,14 @@ export async function writeAuditEvent({
     entityId,
     metadata,
   });
+}
+
+// Synchronous by deliberate decision (plan 002 §2.3): at this scale the
+// insert cost is negligible and correctness beats cleverness — a fire-and-forget
+// write can be killed when a serverless response completes. Revisit with a
+// durable job queue when background infrastructure lands.
+export async function writeAuditEvent(event: AuditEventInput) {
+  await auditEventInsert(event);
 }
 
 // Recent activity for a workspace — the readable half of the events
@@ -57,6 +68,38 @@ export async function getRecentActivity(organizationId: string, limit = 20) {
     .from(auditEvent)
     .leftJoin(user, eq(auditEvent.actorId, user.id))
     .where(eq(auditEvent.organizationId, organizationId))
+    .orderBy(desc(auditEvent.createdAt))
+    .limit(limit);
+}
+
+// The per-entity half of the stream: an issue's (or project's) own history,
+// backed by audit_event_entity_idx. Same join shape as getRecentActivity —
+// one read pattern, two scopes.
+export async function getEntityTimeline(
+  organizationId: string,
+  entityType: string,
+  entityId: string,
+  limit = 50,
+) {
+  return db
+    .select({
+      id: auditEvent.id,
+      action: auditEvent.action,
+      actorType: auditEvent.actorType,
+      actorName: user.name,
+      actorImage: user.image,
+      metadata: auditEvent.metadata,
+      createdAt: auditEvent.createdAt,
+    })
+    .from(auditEvent)
+    .leftJoin(user, eq(auditEvent.actorId, user.id))
+    .where(
+      and(
+        eq(auditEvent.organizationId, organizationId),
+        eq(auditEvent.entityType, entityType),
+        eq(auditEvent.entityId, entityId),
+      ),
+    )
     .orderBy(desc(auditEvent.createdAt))
     .limit(limit);
 }

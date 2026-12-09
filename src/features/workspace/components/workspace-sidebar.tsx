@@ -12,7 +12,12 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
-import { getUserWorkspaces, requireWorkspaceAccess } from "@/data/workspace";
+import { getWorkspaceTeams } from "@/data/team";
+import {
+  getMemberRole,
+  getUserWorkspaces,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { SidebarNav } from "@/features/workspace/components/sidebar-nav";
 import { UserMenu } from "@/features/workspace/components/user-menu";
 import { WorkspaceSwitcher } from "@/features/workspace/components/workspace-switcher";
@@ -32,11 +37,14 @@ export async function WorkspaceSidebar({
   // workspace data itself, but this check means any future page that forgets
   // its own enforcement still cannot render inside an unauthorized shell.
   // cache() dedupes it against the page's own call — zero extra cost.
-  await requireWorkspaceAccess(slug);
-  const [session, workspaces] = await Promise.all([
+  const workspace = await requireWorkspaceAccess(slug);
+  const [session, workspaces, teams] = await Promise.all([
     requireSession(),
     getUserWorkspaces(),
+    getWorkspaceTeams(workspace.id),
   ]);
+  const role = await getMemberRole(workspace.id, session.user.id);
+  const isAdmin = role === "owner" || role === "admin";
 
   return (
     <Sidebar collapsible="icon">
@@ -51,11 +59,7 @@ export async function WorkspaceSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarNav workspaceSlug={slug} />
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <SidebarNav workspaceSlug={slug} teams={teams} isAdmin={isAdmin} />
       </SidebarContent>
       <SidebarFooter className="p-2">
         <UserMenu
@@ -81,17 +85,24 @@ export function WorkspaceSidebarSkeleton() {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {["nav-a", "nav-b"].map((key) => (
-                <SidebarMenuItem key={key}>
-                  <SidebarMenuSkeleton showIcon />
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {[
+          { id: "main", count: 2 },
+          { id: "teams", count: 3 },
+          { id: "projects", count: 1 },
+        ].map(({ id, count }, group) => (
+          <SidebarGroup key={id}>
+            {group > 0 ? <Skeleton className="mx-2 mb-1 h-3 w-12" /> : null}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {["a", "b", "c"].slice(0, count).map((suffix) => (
+                  <SidebarMenuItem key={`${id}-${suffix}`}>
+                    <SidebarMenuSkeleton showIcon={group === 0} />
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter className="p-2">
         <div className="flex items-center gap-2 px-2 py-1.5">
