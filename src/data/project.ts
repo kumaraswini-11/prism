@@ -1,11 +1,27 @@
 import "server-only";
 
-import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { cache } from "react";
 
 import { auditEventInsert } from "@/data/audit";
 import { db } from "@/db";
-import { issue, project, user } from "@/db/schema";
+import {
+  issue,
+  project,
+  projectUpdate,
+  user,
+  workflowState,
+} from "@/db/schema";
 
 // Live projects first — archived ones stay resolvable by direct link but
 // leave the nav and pickers (D9).
@@ -256,3 +272,67 @@ export async function unarchiveProject({
     }),
   ]);
 }
+
+// Progress is computed, never stored — a stored copy would drift the
+// moment an issue moved, and the drift would be invisible. Done means the
+// issue sits in a completed-category state; canceled issues are excluded
+// from the denominator entirely, because canceled work is not undelivered
+// work — counting it as unfinished would punish scoping decisions.
+export const getProjectProgress = cache(
+  async (organizationId: string, projectId: string) => {
+    const rows = await db
+      .select({
+        total: count(),
+        done: count(
+          sql`CASE WHEN ${workflowState.category} = 'completed' THEN 1 END`,
+        ),
+        active: count(
+          sql`CASE WHEN ${workflowState.category} IN ('started', 'unstarted', 'backlog') THEN 1 END`,
+        ),
+      })
+      .from(issue)
+      .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          eq(issue.projectId, projectId),
+          sql`${workflowState.category} != 'canceled'`,
+        ),
+      );
+    const row = rows[0];
+    if (!row || row.total === 0) {
+      return { total: 0, done: 0, active: 0, percent: null };
+    }
+    return {
+      total: row.total,
+      done: row.done,
+      active: row.active,
+      percent: Math.round((row.done / row.total) * 100),
+    };
+  },
+);
+
+// Newest first — the pin is the ordering, not a flag. authorId null means
+// the author left or was removed; the update itself is project history.
+export const getProjectUpdates = cache(
+  async (organizationId: string, projectId: string) => {
+    return db
+      .select({
+        id: projectUpdate.id,
+        health: projectUpdate.health,
+        body: projectUpdate.body,
+        createdAt: projectUpdate.createdAt,
+        authorId: projectUpdate.authorId,
+        authorName: user.name,
+      })
+      .from(projectUpdate)
+      .leftJoin(user, eq(user.id, projectUpdate.authorId))
+      .where(
+        and(
+          eq(projectUpdate.organizationId, organizationId),
+          eq(projectUpdate.projectId, projectId),
+        ),
+      )
+      .orderBy(desc(projectUpdate.createdAt));
+  },
+);

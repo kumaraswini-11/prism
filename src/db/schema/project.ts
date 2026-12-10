@@ -1,5 +1,6 @@
 import {
   date,
+  foreignKey,
   pgEnum,
   pgTable,
   text,
@@ -49,5 +50,41 @@ export const project = pgTable(
   (table) => [
     // Composite FK target for issue (organization_id, project_id).
     unique("project_org_id_unique").on(table.organizationId, table.id),
+  ],
+);
+
+// Health is the lead's honest self-assessment on a project update — a
+// marker, not a computed metric. Computed progress (done/total) lives
+// nowhere in the schema: it is derived from the project's issues at read
+// time, so it can never disagree with them.
+export const projectHealth = pgEnum("project_health", [
+  "on_track",
+  "at_risk",
+  "off_track",
+]);
+
+// Project updates: short status notes with a health marker, newest pinned.
+// Composite FK mirrors issue's D12 pattern — a row can never reference a
+// project across the tenancy boundary. authorId is set-null on user
+// deletion: the update is the project's history, not the author's.
+export const projectUpdate = pgTable(
+  "project_update",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull(),
+    projectId: text("project_id").notNull(),
+    authorId: text("author_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    health: projectHealth("health").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.organizationId, table.projectId],
+      foreignColumns: [project.organizationId, project.id],
+      name: "project_update_project_org_fk",
+    }).onDelete("cascade"),
   ],
 );

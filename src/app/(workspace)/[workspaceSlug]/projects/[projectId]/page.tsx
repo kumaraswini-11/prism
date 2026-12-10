@@ -4,13 +4,24 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
 import { getProjectIssues } from "@/data/issue";
-import { getProjectById } from "@/data/project";
-import { getMemberRole, requireWorkspaceAccess } from "@/data/workspace";
+import {
+  getProjectById,
+  getProjectProgress,
+  getProjectUpdates,
+} from "@/data/project";
+import {
+  getMemberRole,
+  getWorkspaceMembers,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { IssueList } from "@/features/issue/components/issue-list";
 import {
   ArchiveProjectButton,
   UnarchiveProjectButton,
 } from "@/features/project/components/archive-project-button";
+import { DeleteProjectButton } from "@/features/project/components/delete-project-button";
+import { EditProjectDialog } from "@/features/project/components/edit-project-dialog";
+import { ProjectUpdates } from "@/features/project/components/project-updates";
 
 async function ProjectContent({
   params,
@@ -23,9 +34,12 @@ async function ProjectContent({
   if (!project) {
     notFound();
   }
-  const [issues, session] = await Promise.all([
+  const [issues, session, progress, updates, members] = await Promise.all([
     getProjectIssues(workspace.id, project.id),
     requireSession(),
+    getProjectProgress(workspace.id, project.id),
+    getProjectUpdates(workspace.id, project.id),
+    getWorkspaceMembers(workspace.id),
   ]);
   const role = await getMemberRole(workspace.id, session.user.id);
   const canArchive = role === "owner" || role === "admin";
@@ -42,20 +56,36 @@ async function ProjectContent({
               </span>
             ) : null}
           </div>
-          {canArchive ? (
-            project.archivedAt ? (
-              <UnarchiveProjectButton
-                workspaceSlug={workspaceSlug}
-                projectId={project.id}
-              />
-            ) : (
-              <ArchiveProjectButton
-                workspaceSlug={workspaceSlug}
-                projectId={project.id}
-                projectName={project.name}
-              />
-            )
-          ) : null}
+          <div className="flex items-center gap-2">
+            {canArchive ? (
+              <>
+                <EditProjectDialog
+                  workspaceSlug={workspaceSlug}
+                  project={project}
+                  members={members.map((m) => ({ id: m.userId, name: m.name }))}
+                />
+                <DeleteProjectButton
+                  workspaceSlug={workspaceSlug}
+                  projectId={project.id}
+                  projectName={project.name}
+                />
+              </>
+            ) : null}
+            {canArchive ? (
+              project.archivedAt ? (
+                <UnarchiveProjectButton
+                  workspaceSlug={workspaceSlug}
+                  projectId={project.id}
+                />
+              ) : (
+                <ArchiveProjectButton
+                  workspaceSlug={workspaceSlug}
+                  projectId={project.id}
+                  projectName={project.name}
+                />
+              )
+            ) : null}
+          </div>
         </div>
         {project.description ? (
           <p className="max-w-2xl text-sm whitespace-pre-wrap text-muted-foreground">
@@ -63,6 +93,36 @@ async function ProjectContent({
           </p>
         ) : null}
       </header>
+      {progress.percent !== null ? (
+        <div className="flex items-center gap-3">
+          <div
+            className="h-1.5 w-40 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={progress.percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${progress.done} of ${progress.total} issues done`}
+          >
+            <div
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${progress.percent}%`,
+                backgroundColor: "#10b981",
+              }}
+            />
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {progress.done} of {progress.total} done · {progress.percent}%
+          </span>
+        </div>
+      ) : null}
+      <ProjectUpdates
+        workspaceSlug={workspaceSlug}
+        projectId={project.id}
+        updates={updates}
+        canPost={canArchive}
+        currentUserId={session.user.id}
+      />
       <IssueList issues={issues} workspaceSlug={workspaceSlug} />
     </div>
   );

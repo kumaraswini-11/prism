@@ -9,6 +9,12 @@ import {
   getProjectById,
   unarchiveProject,
 } from "@/data/project";
+import {
+  createProjectUpdate,
+  deleteProject,
+  deleteProjectUpdate,
+  updateProject,
+} from "@/data/project-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { createProjectSchema } from "@/features/project/schemas";
 
@@ -88,6 +94,107 @@ export async function unarchiveProjectAction(slug: string, projectId: string) {
       projectId: project.id,
       actorId: session.user.id,
       name: project.name,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const updateProjectSchema = z.object({
+  projectId: z.string().min(1),
+  name: z.string().min(1).optional(),
+  description: z.string().nullish(),
+  status: z
+    .enum(["backlog", "planned", "started", "paused", "completed", "canceled"])
+    .optional(),
+  leadId: z.string().nullish(),
+  startDate: z.string().nullish(),
+  targetDate: z.string().nullish(),
+});
+
+export async function updateProjectAction(slug: string, values: unknown) {
+  const parsed = updateProjectSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: "Check the highlighted fields." };
+  }
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["update"],
+    });
+    const { projectId, ...fields } = parsed.data;
+    await updateProject({
+      organizationId: workspace.id,
+      projectId,
+      actorId: session.user.id,
+      ...fields,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function deleteProjectAction(slug: string, projectId: string) {
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["delete"],
+    });
+    await deleteProject({
+      organizationId: workspace.id,
+      projectId,
+      actorId: session.user.id,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const createUpdateSchema = z.object({
+  projectId: z.string().min(1),
+  health: z.enum(["on_track", "at_risk", "off_track"]),
+  body: z.string().min(1),
+});
+
+export async function createProjectUpdateAction(slug: string, values: unknown) {
+  const parsed = createUpdateSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: "An update needs a health marker and something to say." };
+  }
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["update"],
+    });
+    await createProjectUpdate({
+      organizationId: workspace.id,
+      projectId: parsed.data.projectId,
+      actorId: session.user.id,
+      health: parsed.data.health,
+      body: parsed.data.body,
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function deleteProjectUpdateAction(
+  slug: string,
+  projectUpdateId: string,
+) {
+  try {
+    const { workspace, session } = await requireWorkspacePermission(slug, {
+      project: ["update"],
+    });
+    await deleteProjectUpdate({
+      organizationId: workspace.id,
+      projectUpdateId,
+      actorId: session.user.id,
     });
     refresh();
     return { ok: true as const };

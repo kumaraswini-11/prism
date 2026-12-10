@@ -50,6 +50,13 @@
       "when": 1796842622138,
       "tag": "0006_conscious_sinister_six",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796846017741,
+      "tag": "0007_strange_gateway",
+      "breakpoints": true
     }
   ]
 }
