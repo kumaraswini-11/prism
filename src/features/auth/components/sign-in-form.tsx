@@ -20,6 +20,7 @@ import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { type SignInValues, signInSchema } from "@/features/auth/schemas";
+import { readAuthCallbackPath } from "@/lib/auth-callback";
 import { signIn } from "@/lib/auth-client";
 
 export function SignInForm() {
@@ -30,10 +31,11 @@ export function SignInForm() {
   });
 
   async function onSubmit(values: SignInValues) {
-    const { error } = await signIn.email({
+    const callbackPath = readAuthCallbackPath();
+    const { data, error } = await signIn.email({
       email: values.email,
       password: values.password,
-      callbackURL: `${window.location.origin}/`,
+      callbackURL: `${window.location.origin}${callbackPath}`,
     });
     if (error) {
       form.setError("root", {
@@ -41,7 +43,12 @@ export function SignInForm() {
       });
       return;
     }
-    router.push("/");
+    if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
+      // twoFactorClient stores the callback path and performs the full-page
+      // navigation to /two-factor.
+      return;
+    }
+    router.push(callbackPath as Parameters<typeof router.push>[0]);
     router.refresh();
   }
 

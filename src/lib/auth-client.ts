@@ -1,8 +1,15 @@
 "use client";
 
-import { organizationClient } from "better-auth/client/plugins";
+import {
+  organizationClient,
+  twoFactorClient,
+} from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
+import {
+  readAuthCallbackPath,
+  storeTwoFactorCallbackPath,
+} from "@/lib/auth-callback";
 import { ac, roles } from "@/lib/permissions";
 
 // No baseURL — the client defaults to the current origin, correct for the
@@ -11,7 +18,17 @@ import { ac, roles } from "@/lib/permissions";
 // access controller must match the server's exactly, or client-side
 // permission checks disagree with the checks that actually enforce.
 export const authClient = createAuthClient({
-  plugins: [organizationClient({ teams: { enabled: true }, ac, roles })],
+  plugins: [
+    organizationClient({ teams: { enabled: true }, ac, roles }),
+    twoFactorClient({
+      twoFactorPage: "/two-factor",
+      onTwoFactorRedirect: () => {
+        storeTwoFactorCallbackPath(readAuthCallbackPath());
+        window.location.href = "/two-factor";
+      },
+    }),
+  ],
 });
 
-export const { signIn, signUp, signOut, useSession, organization } = authClient;
+export const { signIn, signUp, signOut, useSession, organization, twoFactor } =
+  authClient;

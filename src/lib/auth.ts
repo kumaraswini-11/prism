@@ -1,8 +1,9 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
+import { twoFactor } from "better-auth/plugins/two-factor";
 
 import { db } from "@/db";
 import { bootstrapTeamGraph, seedWorkspaceLabels } from "@/db/seed";
@@ -92,6 +93,47 @@ export const auth = betterAuth({
     enabled: true,
   },
 
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.context.returned instanceof APIError) return;
+      const sessionUserId = ctx.context.session?.user.id;
+      const returned = ctx.context.returned;
+      const returnedUserId =
+        returned && typeof returned === "object" && "user" in returned
+          ? (returned.user as { id?: string } | undefined)?.id
+          : undefined;
+      const userId = sessionUserId ?? returnedUserId;
+      if (!userId) return;
+
+      const action = (() => {
+        if (ctx.path === "/two-factor/enable") {
+          return "account.mfa_enrollment_started";
+        }
+        if (ctx.path === "/two-factor/disable") return "account.mfa_disabled";
+        if (ctx.path === "/two-factor/generate-backup-codes") {
+          return "account.mfa_backup_codes_regenerated";
+        }
+        if (ctx.path === "/two-factor/verify-totp") {
+          return sessionUserId
+            ? "account.mfa_enabled"
+            : "account.mfa_sign_in_verified";
+        }
+        if (ctx.path === "/two-factor/verify-backup-code") {
+          return "account.mfa_backup_code_used";
+        }
+        return null;
+      })();
+      if (!action) return;
+
+      await writeAuditEventSafely({
+        actorId: userId,
+        action,
+        entityType: "user",
+        entityId: userId,
+      });
+    }),
+  },
+
   trustedOrigins: [env.BETTER_AUTH_URL],
 
   advanced: {
@@ -110,6 +152,14 @@ export const auth = betterAuth({
   // nextCookies must be the last plugin — it makes cookie-setting work
   // inside server actions and route handlers.
   plugins: [
+    twoFactor({
+      issuer: site.name,
+      backupCodeOptions: {
+        amount: 10,
+        length: 10,
+        storeBackupCodes: "encrypted",
+      },
+    }),
     organization({
       // Workspaces are organizations internally (blueprint Decision 2).
       // Teams are first-class from day one — enabling them on the server
@@ -143,6 +193,30 @@ export const auth = betterAuth({
             metadata: { name: org.name, slug: org.slug },
           });
         },
+        afterUpdateOrganization: async ({ organization: org, user }) => {
+          if (!org) return;
+          await writeAuditEventSafely({
+            organizationId: org.id,
+            actorId: user?.id,
+            action: "workspace.updated",
+            entityType: "organization",
+            entityId: org.id,
+            metadata: { name: org.name, slug: org.slug },
+          });
+        },
+        afterDeleteOrganization: async ({ organization: org, user }) => {
+          await writeAuditEventSafely({
+            // The organization row is already gone when this hook fires and
+            // audit_event.organization_id cascades with it. Keep deletion as
+            // account-level audit truth instead of losing or rejecting it.
+            organizationId: null,
+            actorId: user?.id,
+            action: "workspace.deleted",
+            entityType: "organization",
+            entityId: org.id,
+            metadata: { name: org.name, slug: org.slug },
+          });
+        },
         // The single bootstrap seam for a team's domain half: the plugin
         // fires this for the auto-created default team and for createTeam
         // alike (verified in dist), so team_settings + workflow states
@@ -164,6 +238,17 @@ export const auth = betterAuth({
             metadata: { name: team.name },
           });
         },
+        afterUpdateTeam: async ({ team, user }) => {
+          if (!team) return;
+          await writeAuditEventSafely({
+            organizationId: team.organizationId,
+            actorId: user?.id,
+            action: "team.updated",
+            entityType: "team",
+            entityId: team.id,
+            metadata: { name: team.name },
+          });
+        },
         // The database already refuses to delete a team that has issues
         // (composite FK, NO ACTION) — this hook fires first so the user
         // gets an honest message instead of a constraint error.
@@ -175,6 +260,16 @@ export const auth = betterAuth({
               message: `This team still has ${issues} issue${issues === 1 ? "" : "s"}. Move or delete them before removing the team.`,
             });
           }
+        },
+        afterDeleteTeam: async ({ team, user }) => {
+          await writeAuditEventSafely({
+            organizationId: team.organizationId,
+            actorId: user?.id,
+            action: "team.deleted",
+            entityType: "team",
+            entityId: team.id,
+            metadata: { name: team.name },
+          });
         },
         afterCreateInvitation: async ({ invitation, inviter }) => {
           await writeAuditEventSafely({
@@ -190,6 +285,16 @@ export const auth = betterAuth({
             metadata: { email: invitation.email, role: invitation.role },
           });
         },
+        afterCancelInvitation: async ({ invitation, cancelledBy }) => {
+          await writeAuditEventSafely({
+            organizationId: invitation.organizationId,
+            actorId: cancelledBy.id,
+            action: "member.invitation_canceled",
+            entityType: "invitation",
+            entityId: invitation.id,
+            metadata: { email: invitation.email, role: invitation.role },
+          });
+        },
         afterAcceptInvitation: async ({ invitation, user }) => {
           await writeAuditEventSafely({
             organizationId: invitation.organizationId,
@@ -198,18 +303,6 @@ export const auth = betterAuth({
             entityType: "invitation",
             entityId: invitation.id,
             metadata: { email: invitation.email },
-          });
-        },
-        afterRemoveMember: async ({ member, user }) => {
-          await writeAuditEventSafely({
-            organizationId: member.organizationId,
-            // The payload's user is the member being removed — the plugin
-            // does not pass the actor who initiated the removal. Correct
-            // for self-removal (leave), approximate for admin removals.
-            actorId: user.id,
-            action: "member.removed",
-            entityType: "member",
-            entityId: member.id,
           });
         },
       },

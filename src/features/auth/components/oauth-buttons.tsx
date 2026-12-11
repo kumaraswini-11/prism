@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/shadcn-ui/button";
 import { Separator } from "@/components/shadcn-ui/separator";
+import { readAuthCallbackPath } from "@/lib/auth-callback";
 import { authClient } from "@/lib/auth-client";
 
 // GitHub was removed per the honest-UI rule — only providers with real
@@ -10,7 +11,7 @@ export function OAuthButtons() {
   function signInWithGoogle() {
     void authClient.signIn.social({
       provider: "google",
-      callbackURL: `${window.location.origin}/`,
+      callbackURL: `${window.location.origin}${readAuthCallbackPath()}`,
     });
   }
 
