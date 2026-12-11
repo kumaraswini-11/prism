@@ -9,16 +9,12 @@ import {
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
+import { PROJECT_HEALTH } from "@/lib/project-health";
 
 // Project updates — the lead's running narrative with an honest health
 // marker. Newest first IS the pinning: no pin flags, no ordering columns.
 // The composer asks for the marker first because health is the headline;
 // the body is the evidence.
-const HEALTH = [
-  { value: "on_track", label: "On track", color: "#10b981" },
-  { value: "at_risk", label: "At risk", color: "#f59e0b" },
-  { value: "off_track", label: "Off track", color: "#ef4444" },
-] as const;
 
 type Update = {
   id: string;
@@ -43,7 +39,7 @@ export function ProjectUpdates({
   currentUserId: string;
 }) {
   const [health, setHealth] =
-    useState<(typeof HEALTH)[number]["value"]>("on_track");
+    useState<(typeof PROJECT_HEALTH)[number]["value"]>("on_track");
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -76,7 +72,7 @@ export function ProjectUpdates({
       {canPost ? (
         <div className="space-y-2 rounded-md border p-3">
           <div className="flex gap-1.5">
-            {HEALTH.map((h) => (
+            {PROJECT_HEALTH.map((h) => (
               <button
                 key={h.value}
                 type="button"
@@ -121,7 +117,9 @@ export function ProjectUpdates({
       ) : (
         <ul className="space-y-3">
           {updates.map((update) => {
-            const marker = HEALTH.find((h) => h.value === update.health);
+            const marker = PROJECT_HEALTH.find(
+              (h) => h.value === update.health,
+            );
             return (
               <li key={update.id} className="rounded-md border p-3">
                 <div className="flex items-center justify-between gap-2">

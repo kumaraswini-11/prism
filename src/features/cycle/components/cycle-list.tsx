@@ -8,6 +8,7 @@ import {
   activateCycleAction,
   completeCycleAction,
 } from "@/app/(workspace)/[workspaceSlug]/teams/[teamKey]/cycles/actions";
+import { ProgressBar } from "@/components/progress-bar";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -41,29 +42,6 @@ function formatRange(startsOn: string, endsOn: string): string {
       timeZone: "UTC",
     });
   return `${fmt(startsOn)} – ${fmt(endsOn)}`;
-}
-
-function ProgressBar({ done, total }: { done: number; total: number }) {
-  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
-  return (
-    <span className="flex items-center gap-2">
-      <span
-        role="progressbar"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
-      >
-        <span
-          className="block h-full rounded-full bg-primary"
-          style={{ width: `${percent}%` }}
-        />
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {percent}%
-      </span>
-    </span>
-  );
 }
 
 function CompleteCycleButton({

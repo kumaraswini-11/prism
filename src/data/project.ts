@@ -170,6 +170,97 @@ export const getWorkspaceProjectSummaries = cache(
   },
 );
 
+// Workspace-home project window. Only live, non-terminal projects belong on
+// an operational dashboard. Progress is aggregated for the visible ids, and
+// health is the latest update marker selected in the same database round
+// trip — no stored copies, no per-row application queries.
+export const getHomeProjectWindow = cache(
+  async (organizationId: string, limit = 6) => {
+    const rows = await db
+      .select({
+        id: project.id,
+        name: project.name,
+        status: project.status,
+        targetDate: project.targetDate,
+      })
+      .from(project)
+      .where(
+        and(
+          eq(project.organizationId, organizationId),
+          isNull(project.archivedAt),
+          inArray(project.status, ["backlog", "planned", "started", "paused"]),
+        ),
+      )
+      .orderBy(asc(project.targetDate), desc(project.createdAt))
+      .limit(limit + 1);
+
+    const visible = rows.slice(0, limit);
+    if (visible.length === 0) {
+      return { items: [], hasMore: false };
+    }
+    const projectIds = visible.map((row) => row.id);
+    const [progressRows, healthRows] = await Promise.all([
+      db
+        .select({
+          projectId: issue.projectId,
+          total: count(),
+          done: count(
+            sql`case when ${workflowState.category} = 'completed' then 1 end`,
+          ),
+        })
+        .from(issue)
+        .innerJoin(workflowState, eq(workflowState.id, issue.stateId))
+        .where(
+          and(
+            eq(issue.organizationId, organizationId),
+            inArray(issue.projectId, projectIds),
+            sql`${workflowState.category} != 'canceled'`,
+          ),
+        )
+        .groupBy(issue.projectId),
+      // DISTINCT ON keeps the database doing the latest-update selection for
+      // only the visible projects — no correlated subquery, no unbounded scan
+      // of update history, and no outer-table qualification ambiguity.
+      db
+        .selectDistinctOn([projectUpdate.projectId], {
+          projectId: projectUpdate.projectId,
+          health: projectUpdate.health,
+        })
+        .from(projectUpdate)
+        .where(
+          and(
+            eq(projectUpdate.organizationId, organizationId),
+            inArray(projectUpdate.projectId, projectIds),
+          ),
+        )
+        .orderBy(projectUpdate.projectId, desc(projectUpdate.createdAt)),
+    ]);
+    const progressByProject = new Map(
+      progressRows.map((row) => {
+        const percent =
+          row.total === 0 ? null : Math.round((row.done / row.total) * 100);
+        return [row.projectId, { ...row, percent }];
+      }),
+    );
+    const healthByProject = new Map(
+      healthRows.map((row) => [row.projectId, row.health]),
+    );
+
+    return {
+      items: visible.map((row) => ({
+        ...row,
+        latestHealth: healthByProject.get(row.id) ?? null,
+        progress: progressByProject.get(row.id) ?? {
+          total: 0,
+          done: 0,
+          percent: null,
+        },
+      })),
+      hasMore: rows.length > limit,
+    };
+  },
+);
+
 // Mutation and audit event in one batch — the change and its record never
 // disagree (D11).
 export async function createProject({

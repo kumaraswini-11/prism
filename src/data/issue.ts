@@ -12,6 +12,7 @@ import {
   user,
   workflowState,
 } from "@/db/schema";
+import { todayIso } from "@/lib/date";
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -208,6 +209,52 @@ export const getAssignedIssues = cache(
         asc(issue.number),
       );
     return attachLabels(rows satisfies IssueRow[]);
+  },
+);
+
+// Workspace-home focus window: overdue first, then work due today, then
+// started work, then everything else — priority inside each band. The query
+// itself carries the cap; fetching every assigned row to slice it in memory
+// would make the dashboard cost grow with personal history.
+export const getHomeAssignedIssues = cache(
+  async (organizationId: string, userId: string, limit = 6) => {
+    const today = todayIso();
+    const rows = await db
+      .select(issueRowSelection())
+      .from(issue)
+      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+      .innerJoin(
+        workflowState,
+        and(
+          eq(workflowState.id, issue.stateId),
+          eq(workflowState.teamId, issue.teamId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, issue.assigneeId))
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          eq(issue.assigneeId, userId),
+          notInArray(workflowState.category, [...TERMINAL_CATEGORIES]),
+        ),
+      )
+      .orderBy(
+        sql`case
+          when ${issue.dueDate} is not null and ${issue.dueDate} < ${today} then 0
+          when ${issue.dueDate} = ${today} then 1
+          when ${workflowState.category} = 'started' then 2
+          else 3
+        end`,
+        sql`case when ${issue.priority} = 0 then 5 else ${issue.priority} end`,
+        asc(issue.dueDate),
+        asc(issue.orderKey),
+        asc(issue.number),
+      )
+      .limit(limit + 1);
+    return {
+      items: await attachLabels(rows.slice(0, limit) satisfies IssueRow[]),
+      hasMore: rows.length > limit,
+    };
   },
 );
 

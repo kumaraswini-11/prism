@@ -1,0 +1,1 @@
+CREATE INDEX "project_update_org_project_created_idx" ON "project_update" USING btree ("organization_id","project_id","created_at");

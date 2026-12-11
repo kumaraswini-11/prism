@@ -1,6 +1,7 @@
 import {
   date,
   foreignKey,
+  index,
   pgEnum,
   pgTable,
   text,
@@ -86,5 +87,13 @@ export const projectUpdate = pgTable(
       foreignColumns: [project.organizationId, project.id],
       name: "project_update_project_org_fk",
     }).onDelete("cascade"),
+    // Project history and dashboard latest-health reads are always scoped
+    // by project inside a workspace, newest first. Postgres can scan this
+    // ascending index backward for the descending ordering those reads use.
+    index("project_update_org_project_created_idx").on(
+      table.organizationId,
+      table.projectId,
+      table.createdAt,
+    ),
   ],
 );

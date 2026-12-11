@@ -4,7 +4,8 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db";
-import { cycle, issue, workflowState } from "@/db/schema";
+import { cycle, issue, team, teamSettings, workflowState } from "@/db/schema";
+import { todayIso } from "@/lib/date";
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -13,10 +14,6 @@ import { cycle, issue, workflowState } from "@/db/schema";
 // Cycle dates are plain `date` columns in string mode — 'yyyy-mm-dd' with no
 // timezone ever entering the arithmetic (spec 005). Every helper here treats
 // them as UTC-midnight strings, never local time.
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export const getTeamCycles = cache(
   async (organizationId: string, teamId: string) => {
@@ -115,6 +112,83 @@ export const getTeamCycleProgress = cache(
         { total: row.total, done: row.done },
       ]),
     );
+  },
+);
+
+// Workspace-home active-cycle window. The read is capped at the query edge
+// and progress is aggregated only for the visible rows — a dashboard must
+// never walk every team or every cycle issue to render its mirror.
+export const getWorkspaceActiveCycleWindow = cache(
+  async (organizationId: string, limit = 6) => {
+    const rows = await db
+      .select({
+        id: cycle.id,
+        teamId: cycle.teamId,
+        teamName: team.name,
+        teamKey: teamSettings.key,
+        number: cycle.number,
+        name: cycle.name,
+        startsOn: cycle.startsOn,
+        endsOn: cycle.endsOn,
+        status: cycle.status,
+      })
+      .from(cycle)
+      .innerJoin(team, eq(team.id, cycle.teamId))
+      .innerJoin(teamSettings, eq(teamSettings.teamId, cycle.teamId))
+      .where(
+        and(
+          eq(cycle.organizationId, organizationId),
+          eq(cycle.status, "active"),
+        ),
+      )
+      .orderBy(asc(team.name))
+      .limit(limit + 1);
+
+    const visible = rows.slice(0, limit);
+    if (visible.length === 0) {
+      return { items: [], hasMore: false };
+    }
+    const cycleIds = visible.map((row) => row.id);
+    const progressRows = await db
+      .select({
+        cycleId: issue.cycleId,
+        total: count(issue.id),
+        done: count(
+          sql`case when ${workflowState.category} = 'completed' then 1 end`,
+        ),
+      })
+      .from(issue)
+      .innerJoin(
+        workflowState,
+        and(
+          eq(workflowState.id, issue.stateId),
+          eq(workflowState.teamId, issue.teamId),
+        ),
+      )
+      .where(
+        and(
+          eq(issue.organizationId, organizationId),
+          inArray(issue.cycleId, cycleIds),
+        ),
+      )
+      .groupBy(issue.cycleId);
+    const progressByCycle = new Map(
+      progressRows.map((row) => [
+        row.cycleId,
+        { total: row.total, done: row.done },
+      ]),
+    );
+
+    return {
+      items: visible.map((row) => ({
+        ...row,
+        displayName: cycleDisplayName(row),
+        isOverdue: isCycleOverdue(row),
+        daysRemaining: cycleDaysRemaining(row),
+        progress: progressByCycle.get(row.id) ?? { total: 0, done: 0 },
+      })),
+      hasMore: rows.length > limit,
+    };
   },
 );
 
