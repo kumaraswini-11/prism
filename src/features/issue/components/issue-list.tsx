@@ -8,9 +8,11 @@ import { CATEGORY_ORDER } from "@/data/workflow";
 import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { LabelBadge } from "@/features/label/components/label-badge";
-import { formatDateShort } from "@/lib/utils";
+import { formatDateShort } from "@/lib/date";
 
-export type IssueRow = Awaited<ReturnType<typeof getTeamIssues>>[number];
+export type IssueRow = Awaited<
+  ReturnType<typeof getTeamIssues>
+>["items"][number];
 
 function dueDateLabel(dueDate: string | null): string | null {
   return dueDate ? formatDateShort(dueDate) : null;
@@ -78,10 +80,12 @@ export function IssueList({
   issues,
   workspaceSlug,
   filtered = false,
+  stateCounts,
 }: {
   issues: IssueRow[];
   workspaceSlug: string;
   filtered?: boolean;
+  stateCounts?: Record<string, number>;
 }) {
   if (issues.length === 0) {
     // Honesty in emptiness: a filtered void is not the same fact as an
@@ -129,7 +133,10 @@ export function IssueList({
             <StateIcon category={group.category} color={group.color} />
             <h2 className="text-sm font-medium">{group.name}</h2>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {group.rows.length}
+              {stateCounts?.[stateId] !== undefined &&
+              stateCounts[stateId] !== group.rows.length
+                ? `${group.rows.length} of ${stateCounts[stateId]}`
+                : group.rows.length}
             </span>
           </header>
           <ul className="border-t">

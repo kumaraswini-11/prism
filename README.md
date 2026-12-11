@@ -47,7 +47,7 @@ Modern software teams face the exact opposite problem with legacy tools: project
 - **Multi-Tenant Workspaces & RBAC:** Create workspaces, invite teammates, and manage role-based access (`Owner`, `Admin`, `Member`).
 - **Structured Work Modeling:** Organize deliverables across **Projects → Issues → Sub-issues** with priorities (`Urgent`, `High`, `Medium`, `Low`), per-team status workflows, labels, assignees, and due dates.
 - **Dual-Lens Execution Views:** Switch between an interactive **drag-and-drop Kanban board** (fractional indexing — O(1) reorders, no position renumbering) and a **high-density list view**.
-- **URL-Native Filtering:** Filter by state, assignee, priority, label, project, and search — the URL _is_ the state, so every filtered view is shareable by copying the link.
+- **URL-Native Filtering:** Filter by state, assignee, priority, label, project, and cycle — the URL _is_ the state, so every filtered view is shareable by copying the link.
 - **Saved Views:** Name and keep a team's filtered lens (display mode included) — workspace-shared, one click to reapply.
 - **My Work:** A personal execution surface across all teams — everything assigned to you grouped by execution state, everything you created, one click from anywhere.
 
@@ -72,7 +72,8 @@ Modern software teams face the exact opposite problem with legacy tools: project
 - [x] Command palette, navigation chords & keyboard-first operability
 - [x] My Work surface & saved views
 - [ ] **AI Spec-to-Tasks Engine** (the north star — streams structured task breakdowns from raw specs; not started)
-- [ ] **Sprints / Cycles & Triage Inbox** (auto-rolling unfinished tasks & incoming bug triage)
+- [x] **Sprints / Cycles** (explicit activation/completion with rollover of unfinished issues)
+- [ ] **Intake / Triage workflows** (post-release forms/intake lane, not part of v1)
 - [ ] **Semantic Duplicate Detection** (`pgvector` similarity checks while creating issues)
 - [ ] **Two-Way GitHub Integration** (auto-move issues to _In Review_ / _Done_ on PR events)
 
@@ -83,7 +84,7 @@ Modern software teams face the exact opposite problem with legacy tools: project
 | Layer                 | Technology                                     | Rationale                                                                                                             |
 | :-------------------- | :--------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
 | **Framework**         | **Next.js 16 (App Router)**                    | Unified full-stack TypeScript codebase with Server Components, Server Actions, and native streaming for AI responses. |
-| **Runtime & Tooling** | **Bun**                                        | Ultra-fast dependency resolution, script execution, and built-in test runner.                                         |
+| **Runtime & Tooling** | **Bun**                                        | Ultra-fast dependency resolution and script execution.                                                                |
 | **UI & Styling**      | **React 19, Tailwind CSS, shadcn/ui, base-ui** | Accessible, composable primitives with honest interaction semantics.                                                  |
 | **Validation & API**  | **Zod + Server Actions**                       | End-to-end type safety and strict schema validation across client and server boundaries.                              |
 | **Database & ORM**    | **PostgreSQL + Drizzle ORM**                   | Relational integrity for workspaces, hierarchies, permissions, and future `pgvector` embeddings.                      |

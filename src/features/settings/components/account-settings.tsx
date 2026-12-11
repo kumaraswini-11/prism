@@ -50,6 +50,7 @@ import {
 } from "@/features/settings/schemas";
 import { actionSubmit } from "@/lib/action-submit";
 import { signIn, signOut } from "@/lib/auth-client";
+import { formatTimestampDateTime } from "@/lib/date";
 
 function initialsFor(name: string) {
   return (
@@ -456,10 +457,7 @@ function SessionRow({
         </div>
         <p className="truncate text-xs text-muted-foreground">
           {ipAddress ? `${ipAddress} — signed in ` : "Signed in "}
-          {new Intl.DateTimeFormat(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(session.createdAt)}
+          {formatTimestampDateTime(session.createdAt)}
         </p>
       </div>
       {!session.isCurrent && onRevoke ? (

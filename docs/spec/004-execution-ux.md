@@ -1,6 +1,6 @@
 # 004 — Execution UX: Board, Ordering, Filters, My Work, Command Palette
 
-**Status:** scaffold — Movement R incomplete. **No implementation until R is checked off and owner approves.**
+**Status:** complete — verification gates passed, commit `06020e6`
 **Predecessor:** `003-core-work-graph.md`
 **Reference:** `docs/blueprint.md` §14 Phase 3 — reference, not scripture. Official docs and measured practice win conflicts.
 
@@ -511,7 +511,25 @@ windowing-compatible — a drop between two RENDERED neighbors generates a
 key between them regardless of unrendered rows in between, so partial
 rendering never corrupts order. Mitigation fork (windowing vs
 virtualization vs server round-trip consolidation) presented to owner with
-this evidence; decision pending.
+this evidence.
+
+**Owner decision / post-mitigation evidence (005 Movement 4):** windowing.
+The team issues read now windows inside SQL per workflow state (default 50
+rows/state, clamped URL escape hatch 25–250). At the 1000-row Scale Probe:
+
+| Read                     | Rows returned | Hidden | Serialized payload | Remote-dev db timings                     |
+| ------------------------ | ------------: | -----: | -----------------: | ----------------------------------------- |
+| 50/state release default |      250/1000 |    750 |              128kb | 1129.8ms cold-ish, then 555.6ms / 576.0ms |
+| 250/state explicit max   |      925/1000 |     75 |              474kb | 1014.8ms, then 647.6ms / 646.3ms          |
+
+Remote database timings remain noisy and are not the decisive metric. The
+decisive UX bound is browser rendering: the 50/state default rendered 250
+cards and ~4.0k DOM nodes in list view / ~4.3k in board view at 1000 rows,
+instead of allowing the DOM to grow linearly toward the extrapolated ~16k
+node unwindowed case. Totals remain honest: the header shows 1000, columns
+and groups show rendered-of-total counts such as `50 of 298`, and the page
+discloses `750 more are hidden for performance` with an explicit larger
+window link.
 
 ## A.3 Audit remediation — resolved this session
 

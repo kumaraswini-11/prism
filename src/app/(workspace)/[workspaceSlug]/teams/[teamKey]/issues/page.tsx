@@ -1,9 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { cycleDisplayName, getTeamCycles } from "@/data/cycle";
-import { getTeamIssues } from "@/data/issue";
+import {
+  getTeamIssues,
+  parseTeamIssueWindow,
+  TEAM_ISSUE_WINDOW_MAX,
+} from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
 import { getTeamViews } from "@/data/saved-view";
@@ -34,7 +39,9 @@ async function TeamIssuesContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { workspaceSlug, teamKey } = await params;
-  const filters = parseIssueFilters(await searchParams);
+  const rawSearchParams = await searchParams;
+  const filters = parseIssueFilters(rawSearchParams);
+  const windowSize = parseTeamIssueWindow(rawSearchParams.window);
   const display = filters.display === "board" ? "board" : "list";
   const filtered = Boolean(
     filters.state?.length ||
@@ -49,9 +56,9 @@ async function TeamIssuesContent({
   if (!team) {
     notFound();
   }
-  const [issues, states, members, labels, projects, views, allTeamCycles] =
+  const [issueWindow, states, members, labels, projects, views, allTeamCycles] =
     await Promise.all([
-      getTeamIssues(workspace.id, team.id, filters),
+      getTeamIssues(workspace.id, team.id, filters, windowSize),
       getTeamWorkflowStates(team.id),
       getWorkspaceMembers(workspace.id),
       getWorkspaceLabels(workspace.id),
@@ -67,6 +74,11 @@ async function TeamIssuesContent({
     "delete",
   );
   const serializedQuery = serializeFilters(normalizeForSerialization(filters));
+  const nextWindowSize = Math.min(windowSize + 50, TEAM_ISSUE_WINDOW_MAX);
+  const basePath = `/${workspaceSlug}/teams/${teamKey}/issues`;
+  const nextWindowParams = new URLSearchParams(serializedQuery);
+  nextWindowParams.set("window", String(nextWindowSize));
+  const nextWindowHref = `${basePath}?${nextWindowParams.toString()}`;
   return (
     <div
       className={
@@ -81,7 +93,7 @@ async function TeamIssuesContent({
         </h1>
         <span className="shrink-0 text-sm text-muted-foreground">Issues</span>
         <span className="text-xs text-muted-foreground tabular-nums">
-          {issues.length}
+          {issueWindow.totalCount}
         </span>
         <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <IssueFilterBar
@@ -134,17 +146,39 @@ async function TeamIssuesContent({
           </span>
         ) : null}
       </div>
+      {issueWindow.hiddenCount > 0 ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          <span>
+            Showing the first {issueWindow.windowSize} matching issues per
+            state; {issueWindow.hiddenCount} more are hidden for performance.
+          </span>
+          {issueWindow.windowSize < TEAM_ISSUE_WINDOW_MAX ? (
+            <Link
+              href={nextWindowHref as import("next").Route}
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              Show up to {nextWindowSize} per state
+            </Link>
+          ) : (
+            <span>
+              Narrow the result with filters to see rows outside this window.
+            </span>
+          )}
+        </div>
+      ) : null}
       {display === "board" ? (
         <IssueBoard
-          issues={issues}
+          issues={issueWindow.items}
           states={states}
           workspaceSlug={workspaceSlug}
+          stateCounts={issueWindow.stateCounts}
         />
       ) : (
         <IssueList
           filtered={filtered}
-          issues={issues}
+          issues={issueWindow.items}
           workspaceSlug={workspaceSlug}
+          stateCounts={issueWindow.stateCounts}
         />
       )}
     </div>

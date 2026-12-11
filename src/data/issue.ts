@@ -24,6 +24,8 @@ import { todayIso } from "@/lib/date";
 type IssueRow = {
   id: string;
   number: number;
+  orderKey: string;
+  teamKey: string;
   title: string;
   priority: number;
   estimate: number | null;
@@ -118,11 +120,31 @@ export type TeamIssueFilters = {
   cycle?: string | null;
 };
 
+export const TEAM_ISSUE_WINDOW_DEFAULT = 50;
+export const TEAM_ISSUE_WINDOW_MAX = 250;
+
+// The scale answer is windowing, but never by trusting a hand-edited URL:
+// 25 is the smallest useful operational window and 250 per state is an
+// explicit escape hatch, not a default — the measured degradation band starts
+// around 500 rendered rows total. Values outside the range clamp rather than
+// failing — the URL is an input, not a trusted contract.
+export function parseTeamIssueWindow(
+  value: string | string[] | undefined,
+): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = Number(raw);
+  if (!raw || !Number.isFinite(parsed)) {
+    return TEAM_ISSUE_WINDOW_DEFAULT;
+  }
+  return Math.max(25, Math.min(TEAM_ISSUE_WINDOW_MAX, Math.floor(parsed)));
+}
+
 export const getTeamIssues = cache(
   async (
     organizationId: string,
     teamId: string,
     filters?: TeamIssueFilters,
+    windowSize = TEAM_ISSUE_WINDOW_DEFAULT,
   ) => {
     const conditions = [
       eq(issue.organizationId, organizationId),
@@ -153,9 +175,35 @@ export const getTeamIssues = cache(
         )`,
       );
     }
-    const rows = await db
-      .select(issueRowSelection())
+    const whereClause = and(...conditions);
+    // Window inside SQL, per state: the board needs the first rows of every
+    // column, not the first rows of the team keyspace. row_number uses the
+    // same manual ordering the rendered surfaces use, so a rendered row is
+    // always the correct positional neighbor for fractional-order writes.
+    // count(*) over the same partition rides in the one ranked subquery —
+    // no separate count round trip just to render honest totals.
+    const rankedIssues = db
+      .select({
+        id: issue.id,
+        stateRowNumber: sql<number>`row_number() over (
+            partition by ${issue.stateId}
+            order by ${issue.orderKey} asc, ${issue.number} asc
+          )`.as("state_row_number"),
+        stateTotal: sql<number>`count(*) over (
+            partition by ${issue.stateId}
+          )`.as("state_total"),
+      })
       .from(issue)
+      .where(whereClause)
+      .as("ranked_issues");
+
+    const rows = await db
+      .select({
+        ...issueRowSelection(),
+        stateTotal: rankedIssues.stateTotal,
+      })
+      .from(issue)
+      .innerJoin(rankedIssues, eq(rankedIssues.id, issue.id))
       .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
       .innerJoin(
         workflowState,
@@ -165,9 +213,29 @@ export const getTeamIssues = cache(
         ),
       )
       .leftJoin(user, eq(user.id, issue.assigneeId))
-      .where(and(...conditions))
+      .where(sql`${rankedIssues.stateRowNumber} <= ${windowSize}`)
       .orderBy(asc(issue.orderKey), asc(issue.number));
-    return attachLabels(rows satisfies IssueRow[]);
+
+    const totalsByState = new Map<string, number>();
+    const issueRows: IssueRow[] = [];
+    for (const row of rows) {
+      totalsByState.set(row.stateId, Number(row.stateTotal));
+      const { stateTotal: _stateTotal, ...issueRow } = row;
+      issueRows.push(issueRow);
+    }
+    const stateCounts = Object.fromEntries(totalsByState);
+    const totalCount = [...totalsByState.values()].reduce(
+      (sum, total) => sum + total,
+      0,
+    );
+    const items = await attachLabels(issueRows);
+    return {
+      items,
+      stateCounts,
+      totalCount,
+      hiddenCount: Math.max(0, totalCount - items.length),
+      windowSize,
+    };
   },
 );
 

@@ -1,17 +1,18 @@
 /**
- * Scale probe measurement — times the exact query shapes the issues page
- * runs, against the seeded Scale Probe team. Pairs with browser-side
+ * Scale probe measurement — times the exact windowed read the issues page
+ * uses, against the seeded Scale Probe team. Pairs with browser-side
  * measurement (DOM counts, long tasks) for the full picture.
  *
- * Run with: NODE_ENV=development bun scripts/measure-scale-probe.ts
+ * Run with:
+ * NODE_ENV=development bun --conditions=react-server scripts/measure-scale-probe.ts
+ * (the condition is required — the DAL is server-only by design)
  */
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
+import { getTeamIssues } from "@/data/issue";
 import { db } from "@/db";
-import { team, teamSettings, user } from "@/db/schema";
-import { issue, issueLabel } from "@/db/schema/issue";
-import { workflowState } from "@/db/schema/workflow";
+import { issue, team } from "@/db/schema";
 
 async function timeIt<T>(labelText: string, fn: () => Promise<T>): Promise<T> {
   const start = performance.now();
@@ -39,83 +40,24 @@ async function main() {
   // amortizes; measure warm, report honestly.
   await db.select({ n: sql<number>`count(*)` }).from(issue);
 
-  // The exact getTeamIssues shape: joins + order, unfiltered.
-  const runMainQuery = () =>
-    db
-      .select({
-        id: issue.id,
-        title: issue.title,
-        number: issue.number,
-        priority: issue.priority,
-        estimate: issue.estimate,
-        dueDate: issue.dueDate,
-        orderKey: issue.orderKey,
-        stateId: issue.stateId,
-        assigneeId: issue.assigneeId,
-      })
-      .from(issue)
-      .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
-      .innerJoin(
-        workflowState,
-        and(
-          eq(workflowState.id, issue.stateId),
-          eq(workflowState.teamId, issue.teamId),
-        ),
-      )
-      .leftJoin(user, eq(user.id, issue.assigneeId))
-      .where(
-        and(
-          eq(issue.organizationId, organizationId),
-          eq(issue.teamId, probeTeam.id),
-        ),
-      )
-      .orderBy(asc(issue.orderKey), asc(issue.number));
-
-  for (let run = 1; run <= 3; run++) {
-    const rows = await timeIt(`main join query (run ${run})`, runMainQuery);
-    if (run === 1) {
-      const json = JSON.stringify(rows);
-      console.log(
-        `  rows: ${rows.length}, serialized payload: ${(json.length / 1024).toFixed(0)}kb`,
+  for (const windowSize of [50, 250]) {
+    for (let run = 1; run <= 3; run++) {
+      const result = await timeIt(
+        `windowed team read ${windowSize}/state (run ${run})`,
+        () =>
+          getTeamIssues(organizationId, probeTeam.id, undefined, windowSize),
       );
+      if (run === 1) {
+        const json = JSON.stringify(result.items);
+        console.log(
+          `  rows: ${result.items.length}/${result.totalCount}, hidden: ${result.hiddenCount}, serialized payload: ${(json.length / 1024).toFixed(0)}kb`,
+        );
+      }
     }
   }
 
-  // The label attach second query (inArray batch).
-  const allIds = (await runMainQuery()).map((r) => r.id);
-  for (let run = 1; run <= 3; run++) {
-    await timeIt(`label batch query (run ${run})`, () =>
-      db
-        .select()
-        .from(issueLabel)
-        .where(
-          and(
-            inArray(issueLabel.issueId, allIds),
-            eq(issueLabel.organizationId, organizationId),
-          ),
-        ),
-    );
-  }
-
-  // A filtered variant — the EXITS label subquery shape.
-  const someLabels = await db.select().from(issueLabel).limit(1);
-  const sampleLabelId = someLabels[0]?.labelId;
-  if (sampleLabelId) {
-    await timeIt("filtered query (label EXISTS)", () =>
-      db
-        .select({ id: issue.id })
-        .from(issue)
-        .where(
-          and(
-            eq(issue.teamId, probeTeam.id),
-            sql`exists (select 1 from ${issueLabel} where ${issueLabel.issueId} = ${issue.id} and ${issueLabel.organizationId} = ${organizationId} and ${issueLabel.labelId} = ${sampleLabelId})`,
-          ),
-        ),
-    );
-  }
-
-  console.log("\nNote: db timing is the floor, not the wall — the suspected");
-  console.log("wall is client rendering. Browser measurements next.");
+  console.log("\nNote: db timing is the floor, not the wall — the remaining");
+  console.log("wall is client rendering. Browser measurements decide the UX.");
   process.exit(0);
 }
 

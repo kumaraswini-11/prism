@@ -442,6 +442,11 @@ export async function reorderIssue({
     throw new DomainValidationError("That state does not belong to this team.");
   }
 
+  if (beforeKey && afterKey && beforeKey >= afterKey) {
+    throw new DomainValidationError(
+      "That drop position is no longer computable because the neighboring ordering keys collide. Move the issue above or below the colliding rows instead.",
+    );
+  }
   const orderKey = generateKeyBetween(beforeKey, afterKey);
   const stateChanged = existing.stateId !== stateId;
   const set: Record<string, unknown> = { orderKey, stateId };

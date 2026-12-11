@@ -1,6 +1,6 @@
 # 005 — Release Shape: Cycles, Projects, Settings, Workspace Home
 
-**Status:** implementation-ready — scope owner-approved, dist-verified 2026-12-09. This spec **supersedes its own earlier scaffold** (which planned triage/milestones/backlog-surface/dependencies/workload — all now cut or deferred by owner decision) and replaces the blueprint phase ordering for the release slice.
+**Status:** implementation-complete — release gate closed, probe/browser verification green 2026-12-11. This spec **supersedes its own earlier scaffold** (which planned triage/milestones/backlog-surface/dependencies/workload — all now cut or deferred by owner decision) and replaces the blueprint phase ordering for the release slice.
 **Predecessor:** `004-execution-ux.md` (complete — verification gates all pass, commit `06020e6`)
 **Reference:** `docs/blueprint.md` — long-term vision. Where this spec and the blueprint disagree, **this spec wins for v1** — it is the later, owner-confirmed decision.
 
@@ -132,6 +132,11 @@ of the release shape and the Movement 4 release gate remain binding:
 5. **Role permissions are fixed and read-only in v1.** The Members surface may
    explain owner/admin/member capabilities, but custom roles and permission
    editors remain enterprise expansion, not v1 scope.
+6. **Demo seeding is deliberate future tooling, not a current release
+   blocker.** A realistic development-only demo seed is planned for demos,
+   browser QA, and manual verification, but it is intentionally paused until
+   the release gate is complete. Additional automation is likewise deferred by
+   owner decision; probes and browser verification carry this release line.
 
 ---
 
@@ -312,33 +317,28 @@ A mirror of finished things, in four honest sections:
 
 Product scope is done before this starts; release waits for it.
 
-1. **Test infrastructure lands** — recommendation from verification: **`bun test`**.
-   Evidence: bun 1.4.5 is the package manager and runtime already; zero new
-   dependencies; native TypeScript + tsconfig path-alias resolution; the
-   critical-invariant suite below is DB/logic tests (tenancy, numbering,
-   permissions, rollover) — no React component rendering required anywhere
-   in it. Vitest earns its place only if component testing later enters
-   scope. Verify the runner handles the Neon/drizzle async patterns on first
-   test, fall back to vitest only on evidence. Then the critical invariant suite:
-   - tenancy isolation: cross-workspace reads return nothing, writes rejected;
-   - issue numbering: concurrent creates yield exactly 1…N, no dups, no gaps;
-   - permission matrix: member/admin/owner against every action;
-   - cycle rollover correctness; workflow-delete guards; label scope.
-2. **Scale mitigation ships** — owner decision required, evidence in
-   004 §A.2 (degradation point 500–1000 rows): windowing vs virtualization
-   vs consolidation. Fractional keys are windowing-compatible by design —
-   the probe finding. Pick, implement, re-measure against the same probe.
+1. **Automated verification — deferred by owner decision.** Verification in
+   this release line uses the existing probe scripts and real browser flows.
+   This is a deliberate simplicity tradeoff, not a claim that deeper automation
+   is unimportant; revisit it post-release as its own strategy.
+2. **Scale mitigation shipped** — owner chose windowing; evidence and
+   post-mitigation measurements are in 004 §A.2. Fractional keys are
+   windowing-compatible by design — the probe finding. Implemented as a
+   SQL-per-state window with honest totals, rendered-of-total counts, and
+   hidden-row disclosure.
 3. **Known-debt sweep** (each small, all recorded):
    - `sort` URL param: implement meaningfully or remove — nothing fake survives;
    - role-comma parsing standardized (some checks split, some use equality);
    - README accuracy pass (search-filter claim, verification claims);
    - spec status cleanup: 002/003/004 headers currently contradict commit history;
    - due-date input write behavior on the detail page.
-   - **`notFound()` swallowed by the streamed-tree error boundary** (open since
-     002): bad URLs and cross-tenant probes render the crash screen instead of
-     the workspace not-found boundary. User-facing on a release candidate —
-     diagnose against this Next.js version's streaming behavior, fix properly.
-4. **CI extended**: tests join lint/typecheck/build in `.github/workflows/ci.yml`.
+   - **`notFound()` streamed-route verification** (open since 002): bad team,
+     issue, project, settings-team, and cross-tenant workspace routes were
+     re-verified in the browser against this Next.js version. They render the
+     appropriate workspace/team/issue/project not-found boundaries rather than
+     the crash screen.
+4. **CI remains quality-gate only** — lint/typecheck/build remain in
+   `.github/workflows/ci.yml`; deeper automation waits for a future strategy.
 5. **Final manual pass**: keyboard-only core flows, no dead UI anywhere,
    empty/error states honest on every new screen.
 
@@ -346,18 +346,18 @@ Product scope is done before this starts; release waits for it.
 
 ## Verification gates
 
-- [ ] `bunx biome check`, `tsc --noEmit`, `next build` green at every commit boundary
-- [ ] Cycles: create → assign → filter → complete-with-rollover verified in browser AND in test
-- [ ] One-active-cycle invariant probe (concurrent activation attempts)
-- [ ] Rollover correctness probe — unfinished issues move exactly once, audit events correct
-- [ ] Projects: progress computation correct against fixture data; health renders on home
-- [ ] Members: role change, removal, cancel/resend verified in a two-user browser flow; last-owner removal blocked honestly
-- [ ] Team key rename: old issues render new key immediately, no corruption (D1 payoff probe)
-- [ ] Workflow: state deletion blocked with issues / as last-in-category; default swap atomic
-- [ ] Home: every number traceable to source data; empty states honest
-- [ ] Test suite green in CI; ordering probe re-run post-scale-mitigation
-- [ ] No dead UI — every visible control works or honestly explains
-- [ ] **Scope-guard check: nothing from the DECIDED-NOT-TO-BUILD table exists in the diff**
+- [x] `bunx biome check`, `tsc --noEmit`, `next build` green at every commit boundary
+- [x] Cycles: create → assign → filter → complete-with-rollover verified in browser and probe
+- [x] One-active-cycle invariant probe (concurrent activation attempts)
+- [x] Rollover correctness probe — unfinished issues move exactly once, audit events correct
+- [x] Projects: progress computation correct against fixture data; health renders on home
+- [x] Members: role change, removal, cancel/resend verified in a two-user browser flow; last-owner removal blocked honestly
+- [x] Team key rename: old issues render new key immediately, no corruption (D1 payoff probe)
+- [x] Workflow: state deletion blocked with issues / as last-in-category; default swap atomic
+- [x] Home: every number traceable to source data; empty states honest
+- [x] Probe scripts green locally; ordering probe re-run post-scale-mitigation
+- [x] No dead UI — every visible control works or honestly explains
+- [x] **Scope-guard check: nothing from the DECIDED-NOT-TO-BUILD table exists in the diff**
 
 ---
 

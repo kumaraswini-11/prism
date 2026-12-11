@@ -38,10 +38,12 @@ export function IssueBoard({
   issues,
   states,
   workspaceSlug,
+  stateCounts,
 }: {
   issues: BoardCardData[];
   states: BoardStateColumn[];
   workspaceSlug: string;
+  stateCounts?: Record<string, number>;
 }) {
   const [items, setItems] = useState(() => sortByOrder(issues));
   // Server refreshes replace the prop — optimistic order must yield to
@@ -152,7 +154,10 @@ export function IssueBoard({
           <StateIcon category={state.category} color={state.color} />
           <h2 className="text-sm font-medium">{state.name}</h2>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {columnItems.length}
+            {stateCounts?.[state.id] !== undefined &&
+            stateCounts[state.id] !== columnItems.length
+              ? `${columnItems.length} of ${stateCounts[state.id]}`
+              : columnItems.length}
           </span>
         </header>
       )}

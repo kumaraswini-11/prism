@@ -9,8 +9,9 @@ import type { getHomeAssignedIssues } from "@/data/issue";
 import type { getHomeProjectWindow } from "@/data/project";
 import { IssueListRow } from "@/features/issue/components/issue-list";
 import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
+import { formatDateShort } from "@/lib/date";
 import { projectHealthPresentation } from "@/lib/project-health";
-import { cn, formatDateShort } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type AssignedWindow = Awaited<ReturnType<typeof getHomeAssignedIssues>>;
 type CycleWindow = Awaited<ReturnType<typeof getWorkspaceActiveCycleWindow>>;

@@ -108,10 +108,20 @@ async function main() {
     `${r2.orderKey} !> ${lastKey}`,
   );
 
-  // 3. rapid insert-between hammer — 20 inserts into the SAME gap must
-  //    never collide and never invert
-  const gapLo = at(rows, 1).orderKey;
-  const gapHi = at(rows, 2).orderKey;
+  // 3. rapid insert-between hammer — 20 inserts into the SAME strict gap
+  //    must never collide and never invert. Concurrent collisions are legal
+  //    in this ordering model (number tiebreaks them), so the probe chooses
+  //    the first genuinely strict neighboring gap rather than accidentally
+  //    using a colliding pair left behind by an earlier probe run.
+  const strictGapIndex = rows.findIndex(
+    (row, index) =>
+      index + 1 < rows.length && row.orderKey < at(rows, index + 1).orderKey,
+  );
+  if (strictGapIndex === -1) {
+    throw new Error("probe found no strict ordering gap");
+  }
+  const gapLo = at(rows, strictGapIndex).orderKey;
+  const gapHi = at(rows, strictGapIndex + 1).orderKey;
   let lo: string | null = gapLo;
   const hi: string | null = gapHi;
   let keysOk = true;

@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 
 import {
   deleteIssueAction,
@@ -118,8 +118,13 @@ export function IssueDetail({
   const [isPending, startTransition] = useTransition();
   const [title, setTitle] = useState(issue.title);
   const [description, setDescription] = useState(issue.description ?? "");
+  const [dueDateInput, setDueDateInput] = useState(issue.dueDate ?? "");
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    setDueDateInput(issue.dueDate ?? "");
+  }, [issue.dueDate]);
 
   const titleDirty = title !== issue.title;
   const descriptionDirty = description !== (issue.description ?? "");
@@ -318,11 +323,15 @@ export function IssueDetail({
             type="date"
             aria-label="Due date"
             className="h-8"
-            value={issue.dueDate ?? ""}
+            value={dueDateInput}
             disabled={isPending}
-            onChange={(event) =>
-              update({ dueDate: event.target.value || null })
-            }
+            onChange={(event) => {
+              const value = event.target.value;
+              setDueDateInput(value);
+              if (value !== (issue.dueDate ?? "")) {
+                update({ dueDate: value || null });
+              }
+            }}
           />
         </PropertyRow>
 

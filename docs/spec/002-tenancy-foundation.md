@@ -1,6 +1,6 @@
 # 002 — Tenancy Foundation: Workspaces, Teams, Invitations, Access Control
 
-**Status:** active
+**Status:** complete — implementation and verification landed
 **Predecessor:** `001-core-authentication.md` (complete)
 **Reference:** `docs/blueprint.md` — sections 5, 8, 9.1, 10.1–10.3, 14 (Phase 0/1), 18, 20. Blueprint is reference, not gospel; official docs win conflicts.
 

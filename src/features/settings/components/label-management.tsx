@@ -180,7 +180,7 @@ export function LabelSettingsRow({
   canUpdate: boolean;
   canDelete: boolean;
 }) {
-  const usageLabel = `${label.usageCount.toLocaleString()} ${
+  const usageLabel = `${label.usageCount.toLocaleString("en-US")} ${
     label.usageCount === 1 ? "issue" : "issues"
   }`;
   return (

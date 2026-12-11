@@ -1,6 +1,6 @@
 # 003 — Core Work Graph: Projects, Workflows, Labels, Issues
 
-**Status:** Movement R complete — **awaiting owner review. No implementation until approved.**
+**Status:** complete — implementation and verification landed
 **Predecessor:** `002-tenancy-foundation.md`
 **Reference:** `docs/blueprint.md` §5, §6.3–6.7, §9.2–9.9, §10.4–10.6, §11.3, §14 Phase 2, §18. Blueprint is reference, not scripture; official docs and verified runtime behavior win conflicts.
 

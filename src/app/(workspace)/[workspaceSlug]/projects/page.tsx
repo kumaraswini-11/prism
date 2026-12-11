@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceProjectSummaries } from "@/data/project";
 import { requireWorkspaceAccess } from "@/data/workspace";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
-import { formatDateShort } from "@/lib/utils";
+import { formatDateShort } from "@/lib/date";
 
 const STATUS_LABELS: Record<string, string> = {
   backlog: "Backlog",

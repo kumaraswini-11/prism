@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
+import { formatDateShort } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 export type CycleRow = {
@@ -35,13 +36,7 @@ export type CycleRow = {
 };
 
 function formatRange(startsOn: string, endsOn: string): string {
-  const fmt = (iso: string) =>
-    new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-  return `${fmt(startsOn)} – ${fmt(endsOn)}`;
+  return `${formatDateShort(startsOn)} – ${formatDateShort(endsOn)}`;
 }
 
 function CompleteCycleButton({

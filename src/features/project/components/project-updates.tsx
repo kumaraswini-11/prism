@@ -9,6 +9,7 @@ import {
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
+import { formatTimestampDate } from "@/lib/date";
 import { PROJECT_HEALTH } from "@/lib/project-health";
 
 // Project updates — the lead's running narrative with an honest health
@@ -128,7 +129,7 @@ export function ProjectUpdates({
                     <span>{update.authorName ?? "Former member"}</span>
                     <span aria-hidden>·</span>
                     <time dateTime={update.createdAt.toISOString()}>
-                      {update.createdAt.toLocaleDateString()}
+                      {formatTimestampDate(update.createdAt)}
                     </time>
                   </div>
                   <div className="flex items-center gap-2">
