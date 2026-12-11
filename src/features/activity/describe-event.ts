@@ -100,6 +100,8 @@ export function describeEvent(
   switch (event.action) {
     case "workspace.created":
       return ["created this workspace"];
+    case "workspace.updated":
+      return ["updated workspace settings"];
     case "member.invited":
       return [
         `invited ${metadata.email ?? "someone"}${metadata.role ? ` as ${metadata.role}` : ""}`,
@@ -107,9 +109,36 @@ export function describeEvent(
     case "member.joined":
       return ["joined the workspace"];
     case "member.removed":
-      return ["removed a member"];
+      if (metadata.self === true) return ["left the workspace"];
+      return [`removed ${metadata.userName ?? "a member"}`];
+    case "member.role_changed":
+      return [`changed a member's role to ${metadata.to ?? "a new role"}`];
+    case "member.invitation_canceled":
+      return [`canceled the invitation for ${metadata.email ?? "someone"}`];
+    case "member.invitation_resent":
+      return [`resent the invitation for ${metadata.email ?? "someone"}`];
     case "team.created":
       return [`created team ${metadata.name ?? ""}`.trim()];
+    case "team.updated":
+      return [`renamed team ${metadata.name ?? ""}`.trim()];
+    case "team.key_updated":
+      return [
+        `changed a team key from ${metadata.from ?? "?"} to ${metadata.to ?? "?"}`,
+      ];
+    case "team.archived":
+      return ["archived a team"];
+    case "team.unarchived":
+      return ["unarchived a team"];
+    case "team.deleted":
+      return [`deleted team ${metadata.name ?? ""}`.trim()];
+    case "team.member_added":
+      return [
+        `added ${metadata.userName ?? "a member"} to ${metadata.teamName ?? "a team"}`,
+      ];
+    case "team.member_removed":
+      return [
+        `removed ${metadata.userName ?? "a member"} from ${metadata.teamName ?? "a team"}`,
+      ];
     case "project.created":
       return [`created project ${metadata.name ?? ""}`.trim()];
     case "project.updated":

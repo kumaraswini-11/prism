@@ -64,3 +64,35 @@ export const member = ac.newRole({
 });
 
 export const roles = { owner, admin, member };
+
+export const WORKSPACE_ROLES = ["member", "admin", "owner"] as const;
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+
+// Owners are created or promoted inside the workspace; invitations never
+// carry ownership as their initial blast radius.
+export const INVITABLE_WORKSPACE_ROLES = WORKSPACE_ROLES.filter(
+  (role) => role !== "owner",
+) as ["member", "admin"];
+
+// better-auth 1.7.x stores organization roles as comma-separated lists
+// ("admin,owner"). Mirror the plugin's parseRoleList semantics here rather
+// than importing its private dist path — whitespace is insignificant and
+// every role comparison in the app must go through this helper.
+export function parseRoleList(
+  value: string | string[] | null | undefined,
+): string[] {
+  if (!value) {
+    return [];
+  }
+  return (Array.isArray(value) ? value : [value])
+    .flatMap((role) => role.split(","))
+    .map((role) => role.trim())
+    .filter(Boolean);
+}
+
+export function hasRole(
+  value: string | string[] | null | undefined,
+  role: "owner" | "admin" | "member",
+): boolean {
+  return parseRoleList(value).includes(role);
+}

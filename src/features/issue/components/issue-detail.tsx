@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 
 import {
   deleteIssueAction,
@@ -77,7 +77,7 @@ function PropertyRow({
   children,
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-3">

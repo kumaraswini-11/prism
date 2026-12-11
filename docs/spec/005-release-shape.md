@@ -16,8 +16,8 @@ rather than half-present, and the product can be put in front of real
 users as v1: a fast multi-tenant tracker with workspaces, teams, cycles,
 projects, and honest administration.
 
-The owner's framing, verbatim intent: *complete all the outer-side things
-first so the project has some shape to release.*
+The owner's framing, verbatim intent: _complete all the outer-side things
+first so the project has some shape to release._
 
 ---
 
@@ -29,24 +29,24 @@ evaluated and deliberately cut or deferred by the owner. Do not build them
 in v1. Do not add menu items, placeholders, or "coming soon" UI for them.
 If you believe one is needed, stop and ask the owner first — never just build it.**
 
-| Cut / deferred item                          | Why it was cut                                                                       |
-| -------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Triage inbox / triage screens                | Backlog/triage are workflow STATES, not screens. Triage UI returns only with forms/intake, post-release |
-| Backlog as separate page/menu item           | It is the `backlog` state — filter the Issues screen. Nothing to build               |
-| Ranked backlog surface                       | Same — ordering + state filter already deliver this                                  |
-| Table view (as separate view)                | The list IS the table — rows with columns. Pure duplication                          |
-| Calendar view                                | Low real usage; only useful with religious due-date discipline. Post-release at earliest |
-| Timeline / Gantt view                        | A project-roadmap concern, not team execution. Post-release                          |
-| Milestones                                   | Real modeling complexity, doesn't change release shape (S5). Post-release candidate  |
-| Dependencies UI (blocks/blocked-by)          | Schema exists from 003 by design; UI deferred. Post-release                          |
-| Workload view                                | Distribution analytics — Phase 6 material                                            |
-| More filter types beyond the existing five + `cycle` | Filters are sufficient by owner decision — more types = more clutter         |
-| More sidebar items per team                  | Team sidebar = exactly `Issues` + `Cycles`. Nothing else, ever, in v1                |
-| Notifications/inbox, mentions, attachments   | Phase 5 — post-release                                                               |
-| Reports/analytics, goals                     | Phase 6 — post-release                                                               |
-| Integrations, public API, webhooks           | Phase 7 — post-release                                                               |
-| Billing, SSO, MFA, enterprise                | Phase 8 — post-release                                                               |
-| **AI features, MCP**                         | Owner-locked as the LAST lane, only after the non-AI product is stable               |
+| Cut / deferred item                                  | Why it was cut                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Triage inbox / triage screens                        | Backlog/triage are workflow STATES, not screens. Triage UI returns only with forms/intake, post-release |
+| Backlog as separate page/menu item                   | It is the `backlog` state — filter the Issues screen. Nothing to build                                  |
+| Ranked backlog surface                               | Same — ordering + state filter already deliver this                                                     |
+| Table view (as separate view)                        | The list IS the table — rows with columns. Pure duplication                                             |
+| Calendar view                                        | Low real usage; only useful with religious due-date discipline. Post-release at earliest                |
+| Timeline / Gantt view                                | A project-roadmap concern, not team execution. Post-release                                             |
+| Milestones                                           | Real modeling complexity, doesn't change release shape (S5). Post-release candidate                     |
+| Dependencies UI (blocks/blocked-by)                  | Schema exists from 003 by design; UI deferred. Post-release                                             |
+| Workload view                                        | Distribution analytics — Phase 6 material                                                               |
+| More filter types beyond the existing five + `cycle` | Filters are sufficient by owner decision — more types = more clutter                                    |
+| More sidebar items per team                          | Team sidebar = exactly `Issues` + `Cycles`. Nothing else, ever, in v1                                   |
+| Notifications/inbox, mentions, attachments           | Phase 5 — post-release                                                                                  |
+| Reports/analytics, goals                             | Phase 6 — post-release                                                                                  |
+| Integrations, public API, webhooks                   | Phase 7 — post-release                                                                                  |
+| Billing, SSO, MFA, enterprise                        | Phase 8 — post-release                                                                                  |
+| **AI features, MCP**                                 | Owner-locked as the LAST lane, only after the non-AI product is stable                                  |
 
 ---
 
@@ -68,16 +68,16 @@ This spec's scoping came from an evidence-backed audit of the tree
 
 ### Scope locks — owner decisions, binding for v1
 
-| #   | Decision                                                                                       |
-| --- | ---------------------------------------------------------------------------------------------- |
-| S1  | **Team sidebar = exactly two items: `Issues` and `Cycles`.** Nothing else.                     |
-| S2  | **Views = list + board only.** Table/calendar/timeline cut or deferred (see table above).      |
-| S3  | **Backlog and triage are states, not screens.** No menu items, no dedicated pages in v1.       |
-| S4  | **Filters sufficient as-built** + exactly one addition with cycles: `cycle`. Nothing more.     |
-| S5  | **Milestones cut from v1.**                                                                    |
+| #   | Decision                                                                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | **Team sidebar = exactly two items: `Issues` and `Cycles`.** Nothing else.                                                                      |
+| S2  | **Views = list + board only.** Table/calendar/timeline cut or deferred (see table above).                                                       |
+| S3  | **Backlog and triage are states, not screens.** No menu items, no dedicated pages in v1.                                                        |
+| S4  | **Filters sufficient as-built** + exactly one addition with cycles: `cycle`. Nothing more.                                                      |
+| S5  | **Milestones cut from v1.**                                                                                                                     |
 | S6  | **Build order: Cycles → Projects → Settings → Workspace home LAST.** Home is a mirror of the others; building it first means building it twice. |
-| S7  | **Triage UI deferred entirely** — the enum category stays; a triage state seeds only when intake/forms exist post-release. |
-| S8  | **Tests + scale fix are the release gate** — Movement 4, not optional.                         |
+| S7  | **Triage UI deferred entirely** — the enum category stays; a triage state seeds only when intake/forms exist post-release.                      |
+| S8  | **Tests + scale fix are the release gate** — Movement 4, not optional.                                                                          |
 
 ---
 
@@ -86,14 +86,14 @@ This spec's scoping came from an evidence-backed audit of the tree
 The endpoints Movement 2 depends on were verified in installed better-auth
 **1.7.29** dist (`plugins/organization/routes/`), not from memory:
 
-| Assumption in this spec | Verified reality |
-| --- | --- |
-| `updateMemberRole` exists | ✅ present in `crud-members.mjs` |
-| `removeMember` exists | ✅ present |
-| last-owner protection is plugin-native | ✅ CONFIRMED — three distinct guards (leave / remove / role-change) throwing `YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER` / `..._WITHOUT_AN_OWNER`. UI surfaces these errors honestly; no custom guard needed |
-| cancel invitation | ✅ present in `crud-invites.mjs` |
-| **resend invitation** | ⚠️ **NO separate endpoint exists.** Resend = call `createInvitation` again with body param `resend: true` (re-uses the pending invitation and re-sends mail). Without it, re-inviting throws `USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION`. Alternative: org option `cancelPendingInvitationsOnReInvite`. Implement the param form |
-| role equality checks | ⚠️ **Roles are comma-separated lists in 1.7.x** — the plugin itself uses `parseRoleList` everywhere. Prism equality checks (`role === "admin"`) are latent bugs wherever a user holds multiple roles; the debt-sweep item is confirmed real, fix with list-parsing everywhere |
+| Assumption in this spec                | Verified reality                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `updateMemberRole` exists              | ✅ present in `crud-members.mjs`                                                                                                                                                                                                                                                                                                    |
+| `removeMember` exists                  | ✅ present                                                                                                                                                                                                                                                                                                                          |
+| last-owner protection is plugin-native | ✅ CONFIRMED — three distinct guards (leave / remove / role-change) throwing `YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER` / `..._WITHOUT_AN_OWNER`. UI surfaces these errors honestly; no custom guard needed                                                                                                              |
+| cancel invitation                      | ✅ present in `crud-invites.mjs`                                                                                                                                                                                                                                                                                                    |
+| **resend invitation**                  | ⚠️ **NO separate endpoint exists.** Resend = call `createInvitation` again with body param `resend: true` (re-uses the pending invitation and re-sends mail). Without it, re-inviting throws `USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION`. Alternative: org option `cancelPendingInvitationsOnReInvite`. Implement the param form |
+| role equality checks                   | ⚠️ **Roles are comma-separated lists in 1.7.x** — the plugin itself uses `parseRoleList` everywhere. Prism equality checks (`role === "admin"`) are latent bugs wherever a user holds multiple roles; the debt-sweep item is confirmed real, fix with list-parsing everywhere                                                       |
 
 **Current-state inventory (verified, not assumed):**
 
@@ -228,7 +228,10 @@ this repo twice already.
 ### 2.3 Teams
 
 - rename team; edit key (read-time identifiers make this safe — D1 payoff);
-- archive/delete with the existing issue-count guard;
+- archive/delete with the existing issue-count guard. Archive is a
+  deactivation lifecycle, not a legal freeze: archived teams leave active
+  navigation/pickers and cannot receive new issues or cycles, while existing
+  work and configuration remain accessible for cleanup and unarchive;
 - manage team membership (add/remove — plugin endpoints, verify in dist).
 
 ### 2.4 Labels

@@ -6,12 +6,9 @@ import {
   SidebarTrigger,
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
-import { cycleDisplayName, getWorkspaceAssignableCycles } from "@/data/cycle";
-import { getWorkspaceLabels } from "@/data/label";
-import { getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
-import { getWorkspaceBySlug, getWorkspaceMembers } from "@/data/workspace";
-import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
+import { getWorkspaceBySlug } from "@/data/workspace";
+import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
 import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
 import { ShortcutsSheet } from "@/features/workspace/components/shortcuts-sheet";
@@ -39,11 +36,8 @@ async function HeaderContext({
   );
 }
 
-// The create surface in the header's reserved right zone. Picker data is
-// small, narrow, and cache()-deduped against the sidebar's own reads —
-// resolving it inside the layout costs one round of indexed queries, and
-// the dialog never fetches client-side. Hidden entirely when the workspace
-// has no team: a button that cannot create is a dead control.
+// The create surface in the header's reserved right zone. Hidden entirely
+// when the workspace has no team: a button that cannot create is a dead control.
 async function NewIssueIsland({
   params,
 }: {
@@ -54,40 +48,11 @@ async function NewIssueIsland({
   if (!workspace) {
     return null;
   }
-  const [teams, members, labels, projects, cycles] = await Promise.all([
-    getWorkspaceTeams(workspace.id),
-    getWorkspaceMembers(workspace.id),
-    getWorkspaceLabels(workspace.id),
-    getWorkspaceProjects(workspace.id),
-    getWorkspaceAssignableCycles(workspace.id),
-  ]);
-  if (teams.length === 0) {
-    return null;
-  }
   return (
-    <NewIssueDialog
+    <WorkspaceNewIssue
       workspaceSlug={slug}
-      data={{
-        teams: teams.map((team) => ({
-          id: team.id,
-          name: team.name,
-          key: team.key,
-        })),
-        members: members.map((member) => ({
-          userId: member.userId,
-          name: member.name,
-        })),
-        labels,
-        projects: projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-        })),
-        cycles: cycles.map((cycle) => ({
-          id: cycle.id,
-          teamId: cycle.teamId,
-          label: cycleDisplayName(cycle),
-        })),
-      }}
+      workspaceId={workspace.id}
+      listenToShortcut
     />
   );
 }

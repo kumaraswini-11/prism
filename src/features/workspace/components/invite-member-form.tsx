@@ -55,69 +55,71 @@ export function InviteMemberForm({
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-        <FormField
-          control={form.control}
-          name="email"
-          label="Email address"
-          labelSrOnly
-          className="flex-1"
-        >
-          {(field) => (
-            <Input
-              {...field}
-              type="email"
-              placeholder="teammate@company.com"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              inputMode="email"
-              required
-            />
-          )}
-        </FormField>
-        {teams.length > 0 ? (
+      <div className="@container">
+        <div className="flex flex-col gap-2 @lg:flex-row @lg:items-start">
           <FormField
             control={form.control}
-            name="teamId"
-            label="Team"
+            name="email"
+            label="Email address"
             labelSrOnly
-            className="flex-1 sm:w-36 sm:flex-none"
+            className="flex-1"
           >
             {(field) => (
-              <Select
-                items={teams.map((team) => ({
-                  label: team.name,
-                  value: team.id,
-                }))}
-                value={field.value}
-                onValueChange={field.onChange}
-              >
-                <SelectTrigger
-                  id={field.id}
-                  aria-invalid={field["aria-invalid"]}
-                  className="w-full"
-                >
-                  <SelectValue placeholder="Team" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Input
+                {...field}
+                type="email"
+                placeholder="teammate@company.com"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                inputMode="email"
+                required
+              />
             )}
           </FormField>
-        ) : null}
-        <Button
-          type="submit"
-          disabled={form.formState.isSubmitting}
-          className="sm:self-start"
-        >
-          {form.formState.isSubmitting ? "Inviting…" : "Invite"}
-        </Button>
+          {teams.length > 0 ? (
+            <FormField
+              control={form.control}
+              name="teamId"
+              label="Team"
+              labelSrOnly
+              className="flex-1 @lg:w-36 @lg:flex-none"
+            >
+              {(field) => (
+                <Select
+                  items={teams.map((team) => ({
+                    label: team.name,
+                    value: team.id,
+                  }))}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  <SelectTrigger
+                    id={field.id}
+                    aria-invalid={field["aria-invalid"]}
+                    className="w-full"
+                  >
+                    <SelectValue placeholder="Team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.map((team) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+          ) : null}
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting}
+            className="@lg:self-start"
+          >
+            {form.formState.isSubmitting ? "Inviting…" : "Invite"}
+          </Button>
+        </div>
       </div>
       {form.formState.errors.root ? (
         <FieldError errors={[form.formState.errors.root]} className="mt-2" />

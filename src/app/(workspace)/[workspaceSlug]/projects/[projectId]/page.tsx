@@ -10,8 +10,8 @@ import {
   getProjectUpdates,
 } from "@/data/project";
 import {
-  getMemberRole,
   getWorkspaceMembers,
+  hasWorkspacePermission,
   requireWorkspaceAccess,
 } from "@/data/workspace";
 import { IssueList } from "@/features/issue/components/issue-list";
@@ -41,8 +41,10 @@ async function ProjectContent({
     getProjectUpdates(workspace.id, project.id),
     getWorkspaceMembers(workspace.id),
   ]);
-  const role = await getMemberRole(workspace.id, session.user.id);
-  const canArchive = role === "owner" || role === "admin";
+  const [canUpdateProject, canDeleteProject] = await Promise.all([
+    hasWorkspacePermission(workspace.id, "project", "update"),
+    hasWorkspacePermission(workspace.id, "project", "delete"),
+  ]);
 
   return (
     <div className="flex flex-col gap-4 py-2">
@@ -57,21 +59,21 @@ async function ProjectContent({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
-            {canArchive ? (
-              <>
-                <EditProjectDialog
-                  workspaceSlug={workspaceSlug}
-                  project={project}
-                  members={members.map((m) => ({ id: m.userId, name: m.name }))}
-                />
-                <DeleteProjectButton
-                  workspaceSlug={workspaceSlug}
-                  projectId={project.id}
-                  projectName={project.name}
-                />
-              </>
+            {canUpdateProject ? (
+              <EditProjectDialog
+                workspaceSlug={workspaceSlug}
+                project={project}
+                members={members.map((m) => ({ id: m.userId, name: m.name }))}
+              />
             ) : null}
-            {canArchive ? (
+            {canDeleteProject ? (
+              <DeleteProjectButton
+                workspaceSlug={workspaceSlug}
+                projectId={project.id}
+                projectName={project.name}
+              />
+            ) : null}
+            {canUpdateProject ? (
               project.archivedAt ? (
                 <UnarchiveProjectButton
                   workspaceSlug={workspaceSlug}
@@ -120,7 +122,7 @@ async function ProjectContent({
         workspaceSlug={workspaceSlug}
         projectId={project.id}
         updates={updates}
-        canPost={canArchive}
+        canPost={canUpdateProject}
         currentUserId={session.user.id}
       />
       <IssueList issues={issues} workspaceSlug={workspaceSlug} />

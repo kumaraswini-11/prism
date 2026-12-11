@@ -49,6 +49,18 @@ export async function writeAuditEvent(event: AuditEventInput) {
   await auditEventInsert(event);
 }
 
+// Observability must never break the user-facing operation that produced it.
+// Plugin-owned writes cannot share a DAL batch, so their callers use this
+// awaited-but-contained variant: synchronous when healthy, non-fatal when the
+// audit store itself is broken.
+export async function writeAuditEventSafely(event: AuditEventInput) {
+  try {
+    await writeAuditEvent(event);
+  } catch (error) {
+    console.error("[audit] failed to write event", event.action, error);
+  }
+}
+
 // Recent activity for a workspace — the readable half of the events
 // infrastructure. Authorization is not re-checked here: callers reach this
 // only after requireWorkspaceAccess has established membership, which is the
@@ -77,10 +89,21 @@ export async function getRecentActivity(organizationId: string, limit = 20) {
         // here deliberately.
         inArray(auditEvent.action, [
           "workspace.created",
+          "workspace.updated",
           "member.invited",
           "member.joined",
           "member.removed",
+          "member.role_changed",
+          "member.invitation_canceled",
+          "member.invitation_resent",
           "team.created",
+          "team.updated",
+          "team.key_updated",
+          "team.archived",
+          "team.unarchived",
+          "team.deleted",
+          "team.member_added",
+          "team.member_removed",
           "project.created",
           "project.updated",
           "project.archived",

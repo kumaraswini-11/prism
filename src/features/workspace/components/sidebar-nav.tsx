@@ -5,10 +5,11 @@ import {
   CircleUserRound,
   FolderKanban,
   Home,
-  Users,
+  MoreHorizontal,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
@@ -17,11 +18,18 @@ import {
   CollapsibleTrigger,
 } from "@/components/shadcn-ui/collapsible";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/shadcn-ui/dropdown-menu";
+import {
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -29,23 +37,26 @@ import {
   SidebarMenuSubItem,
 } from "@/components/shadcn-ui/sidebar";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
+import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
 
 export type SidebarTeam = { id: string; name: string; key: string };
 
-// Navigation is a client component for one reason only: active-state
-// highlight needs usePathname. Only destinations that actually exist are
-// listed — teams and projects arrive as server-resolved DTOs, never
-// fetched here.
+// Navigation is a client component for active-state highlighting and the
+// team overflow menus. Daily-work destinations stay primary; administration
+// is deliberately demoted to one bottom-level Settings destination.
 export function SidebarNav({
   workspaceSlug,
   teams,
-  isAdmin,
+  canCreateTeam,
+  showWorkspaceSettings,
 }: {
   workspaceSlug: string;
   teams: SidebarTeam[];
-  isAdmin: boolean;
+  canCreateTeam: boolean;
+  showWorkspaceSettings: boolean;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   // Controlled collapsibles per base-ui's rule: untoggled teams follow the
   // route (the active one stays expanded), an explicit toggle wins over
   // navigation. defaultOpen was the bug — it is read once at mount, so the
@@ -60,13 +71,8 @@ export function SidebarNav({
       icon: CircleUserRound,
       exact: false,
     },
-    {
-      title: "Members",
-      href: `/${workspaceSlug}/settings/members`,
-      icon: Users,
-      exact: false,
-    },
   ];
+  const settingsHref = `/${workspaceSlug}/settings` as import("next").Route;
 
   return (
     <>
@@ -96,7 +102,7 @@ export function SidebarNav({
 
       <SidebarGroup>
         <SidebarGroupLabel>Teams</SidebarGroupLabel>
-        {isAdmin ? (
+        {canCreateTeam ? (
           <CreateTeamDialog
             workspaceSlug={workspaceSlug}
             trigger={
@@ -115,6 +121,8 @@ export function SidebarNav({
                 `/${workspaceSlug}/teams/${team.key}/issues` as import("next").Route;
               const cyclesHref =
                 `/${workspaceSlug}/teams/${team.key}/cycles` as import("next").Route;
+              const teamSettingsHref =
+                `/${workspaceSlug}/settings/teams/${team.key}` as import("next").Route;
               const active = pathname.startsWith(
                 `/${workspaceSlug}/teams/${team.key}`,
               );
@@ -137,6 +145,36 @@ export function SidebarNav({
                       />
                       <span className="truncate">{team.name}</span>
                     </CollapsibleTrigger>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <SidebarMenuAction
+                            showOnHover
+                            aria-label={`${team.name} actions`}
+                          >
+                            <MoreHorizontal aria-hidden />
+                          </SidebarMenuAction>
+                        }
+                      />
+                      <DropdownMenuContent side="right" align="start">
+                        <DropdownMenuItem
+                          onClick={() =>
+                            document.dispatchEvent(
+                              new CustomEvent(NEW_ISSUE_EVENT, {
+                                detail: { teamId: team.id },
+                              }),
+                            )
+                          }
+                        >
+                          New issue
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => router.push(teamSettingsHref)}
+                        >
+                          Team settings
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                     <CollapsibleContent>
                       <SidebarMenuSub>
                         <SidebarMenuSubItem>
@@ -185,6 +223,25 @@ export function SidebarNav({
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
+
+      {showWorkspaceSettings ? (
+        <SidebarGroup className="mt-auto">
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={<Link href={settingsHref} />}
+                  isActive={pathname.startsWith(`/${workspaceSlug}/settings`)}
+                  tooltip="Workspace settings"
+                >
+                  <Settings aria-hidden />
+                  <span>Workspace settings</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ) : null}
     </>
   );
 }

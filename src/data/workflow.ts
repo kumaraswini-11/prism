@@ -5,18 +5,12 @@ import { cache } from "react";
 
 import { db } from "@/db";
 import { workflowState } from "@/db/schema";
+import { WORKFLOW_CATEGORY_ORDER } from "@/lib/workflow-categories";
 
 // Display order of the fixed categories — the enum order is the pipeline
 // order, and sorting here rather than in SQL keeps the rank legible. States
 // group by category and order by position inside each group (D2).
-export const CATEGORY_ORDER = [
-  "triage",
-  "backlog",
-  "unstarted",
-  "started",
-  "completed",
-  "canceled",
-] as const;
+export const CATEGORY_ORDER = WORKFLOW_CATEGORY_ORDER;
 
 export type WorkflowState = typeof workflowState.$inferSelect;
 
@@ -25,8 +19,12 @@ export function sortWorkflowStates<
 >(states: T[]): T[] {
   return [...states].sort((a, b) => {
     const categoryDiff =
-      CATEGORY_ORDER.indexOf(a.category as (typeof CATEGORY_ORDER)[number]) -
-      CATEGORY_ORDER.indexOf(b.category as (typeof CATEGORY_ORDER)[number]);
+      CATEGORY_ORDER.indexOf(
+        a.category as import("@/lib/workflow-categories").WorkflowCategory,
+      ) -
+      CATEGORY_ORDER.indexOf(
+        b.category as import("@/lib/workflow-categories").WorkflowCategory,
+      );
     if (categoryDiff !== 0) {
       return categoryDiff;
     }

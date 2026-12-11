@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import type { IssueRow } from "@/features/issue/components/issue-list";
 import { IssueListRow } from "@/features/issue/components/issue-list";
+import { WORKFLOW_CATEGORY_LABELS } from "@/lib/workflow-categories";
 
 // My Work groups by state CATEGORY, not state — states are per-team data,
 // so state-level grouping across teams would repeat "In Progress" once per
@@ -12,13 +13,6 @@ import { IssueListRow } from "@/features/issue/components/issue-list";
 // imagined last. Group headers carry no state icon deliberately — a
 // category has no honest single color across teams.
 const FOCUS_ORDER = ["started", "unstarted", "backlog", "triage"] as const;
-
-const CATEGORY_LABELS: Record<string, string> = {
-  started: "Started",
-  unstarted: "Unstarted",
-  backlog: "Backlog",
-  triage: "Triage",
-};
 
 function rowHref(workspaceSlug: string, issue: IssueRow) {
   return `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}` as import("next").Route;
@@ -68,7 +62,9 @@ export function MyWorkAssignedList({
         <section key={group.category}>
           <header className="flex items-center gap-2 px-3 pb-1.5">
             <h2 className="text-sm font-medium">
-              {CATEGORY_LABELS[group.category] ?? group.category}
+              {WORKFLOW_CATEGORY_LABELS[
+                group.category as keyof typeof WORKFLOW_CATEGORY_LABELS
+              ] ?? group.category}
             </h2>
             <span className="text-xs text-muted-foreground tabular-nums">
               {group.rows.length}

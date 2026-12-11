@@ -2,17 +2,16 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
-import { requireSession } from "@/data/auth";
 import { cycleDisplayName, getTeamCycles } from "@/data/cycle";
 import { getTeamIssues } from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
 import { getTeamViews } from "@/data/saved-view";
-import { requireTeamByKey } from "@/data/team";
+import { getTeamByKey } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
 import {
-  getMemberRole,
   getWorkspaceMembers,
+  hasWorkspacePermission,
   requireWorkspaceAccess,
 } from "@/data/workspace";
 import { IssueBoard } from "@/features/issue/components/issue-board";
@@ -46,7 +45,7 @@ async function TeamIssuesContent({
       filters.cycle,
   );
   const workspace = await requireWorkspaceAccess(workspaceSlug);
-  const team = await requireTeamByKey(workspace.id, teamKey);
+  const team = await getTeamByKey(workspace.id, teamKey);
   if (!team) {
     notFound();
   }
@@ -60,13 +59,13 @@ async function TeamIssuesContent({
       getTeamViews(workspace.id, team.id),
       getTeamCycles(workspace.id, team.id),
     ]);
-  const session = await requireSession();
-  const role = await getMemberRole(workspace.id, session.user.id);
-  // View deletion is owner/admin-grade by the permission map — showing the
-  // control to members would be a dead button, so the strip never gets one.
-  const canManageViews = (role ?? "")
-    .split(",")
-    .some((r) => ["owner", "admin"].includes(r.trim()));
+  // View deletion follows the same permission the delete action enforces —
+  // showing the control without that capability would produce a dead button.
+  const canManageViews = await hasWorkspacePermission(
+    workspace.id,
+    "savedView",
+    "delete",
+  );
   const serializedQuery = serializeFilters(normalizeForSerialization(filters));
   return (
     <div

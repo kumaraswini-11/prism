@@ -61,8 +61,11 @@ export const getPendingInvitations = cache(async (organizationId: string) => {
       query: { organizationId },
       headers: await headers(),
     });
-  } catch {
-    return [];
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode < 500) {
+      return [];
+    }
+    throw error;
   }
 });
 
@@ -141,6 +144,7 @@ export async function requireWorkspacePermission(
 export const getWorkspaceMembers = cache(async (organizationId: string) => {
   const rows = await db
     .select({
+      id: member.id,
       userId: member.userId,
       name: user.name,
       email: user.email,
@@ -172,3 +176,73 @@ export const getMemberRole = cache(
     return rows[0]?.role ?? null;
   },
 );
+
+const PERMISSION_SNAPSHOT_CHECKS = {
+  organizationUpdate: ["organization", "update"],
+  organizationDelete: ["organization", "delete"],
+  memberUpdate: ["member", "update"],
+  memberDelete: ["member", "delete"],
+  invitationCreate: ["invitation", "create"],
+  invitationCancel: ["invitation", "cancel"],
+  teamCreate: ["team", "create"],
+  teamUpdate: ["team", "update"],
+  teamDelete: ["team", "delete"],
+  labelCreate: ["label", "create"],
+  labelUpdate: ["label", "update"],
+  labelDelete: ["label", "delete"],
+} as const satisfies Record<string, readonly [string, string]>;
+
+export type WorkspacePermissionKey = keyof typeof PERMISSION_SNAPSHOT_CHECKS;
+// Primitive permission check keyed by primitive arguments so React.cache can
+// dedupe it across the sidebar, page, and settings read models in one render.
+// UI capability checks use the same plugin endpoint as write authorization;
+// role membership is never a substitute for capability.
+export const hasWorkspacePermission = cache(
+  async (organizationId: string, resource: string, action: string) => {
+    try {
+      const result = await auth.api.hasPermission({
+        headers: await headers(),
+        body: {
+          organizationId,
+          permissions: { [resource]: [action] },
+        },
+      });
+      return result?.success === true;
+    } catch (error) {
+      if (isAPIError(error) && error.statusCode < 500) {
+        return false;
+      }
+      throw error;
+    }
+  },
+);
+
+export async function hasAnyWorkspacePermission(
+  organizationId: string,
+  checks: readonly (readonly [string, string])[],
+) {
+  const results = await Promise.all(
+    checks.map(([resource, action]) =>
+      hasWorkspacePermission(organizationId, resource, action),
+    ),
+  );
+  return results.some(Boolean);
+}
+
+export async function getWorkspacePermissions<K extends WorkspacePermissionKey>(
+  organizationId: string,
+  keys: readonly K[],
+): Promise<Record<K, boolean>> {
+  const entries = await Promise.all(
+    keys.map(async (key) => {
+      const [resource, action] = PERMISSION_SNAPSHOT_CHECKS[key];
+      const allowed = await hasWorkspacePermission(
+        organizationId,
+        resource,
+        action,
+      );
+      return [key, allowed] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<K, boolean>;
+}

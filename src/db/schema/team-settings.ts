@@ -37,6 +37,10 @@ export const teamSettings = pgTable(
     // Same lock-target pattern as the issue counter: one row, one batch
     // increment, no separate counter table.
     lastCycleNumber: integer("last_cycle_number").notNull().default(0),
+    // Archive is domain-owned: the plugin's team row has no lifecycle state.
+    // Null means active; a timestamp means the team leaves navigation and
+    // pickers while its issues and history remain intact.
+    archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

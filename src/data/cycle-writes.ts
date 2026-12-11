@@ -23,7 +23,10 @@ function addDays(isoDate: string, days: number): string {
 
 async function assertTeamInWorkspace(organizationId: string, teamId: string) {
   const rows = await db
-    .select({ teamId: teamSettings.teamId })
+    .select({
+      teamId: teamSettings.teamId,
+      archivedAt: teamSettings.archivedAt,
+    })
     .from(teamSettings)
     .where(
       and(
@@ -35,6 +38,11 @@ async function assertTeamInWorkspace(organizationId: string, teamId: string) {
   if (!rows[0]) {
     throw new DomainValidationError(
       "That team does not belong to this workspace.",
+    );
+  }
+  if (rows[0].archivedAt) {
+    throw new DomainValidationError(
+      "That team is archived. Unarchive it before creating new work there.",
     );
   }
 }

@@ -7,7 +7,10 @@ import { buttonVariants } from "@/components/shadcn-ui/button";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getRecentActivity } from "@/data/audit";
 import { getWorkspaceTeams } from "@/data/team";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import {
+  hasAnyWorkspacePermission,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { ActivityFeed } from "@/features/workspace/components/activity-feed";
 
 // cacheComponents: request-time access lives inside Suspense — the shell
@@ -21,9 +24,15 @@ async function WorkspaceHome({
   // Suspense boundary, never in the prerendered shell.
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
-  const [teams, activity] = await Promise.all([
+  const [teams, activity, canManageMembers] = await Promise.all([
     getWorkspaceTeams(workspace.id),
     getRecentActivity(workspace.id),
+    hasAnyWorkspacePermission(workspace.id, [
+      ["member", "update"],
+      ["member", "delete"],
+      ["invitation", "create"],
+      ["invitation", "cancel"],
+    ]),
   ]);
 
   return (
@@ -72,12 +81,14 @@ async function WorkspaceHome({
           <h2 id="members-heading" className="text-sm font-medium">
             Members
           </h2>
-          <Link
-            href={`/${slug}/settings/members` as import("next").Route}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Manage members
-          </Link>
+          {canManageMembers ? (
+            <Link
+              href={`/${slug}/settings/members` as import("next").Route}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Manage members
+            </Link>
+          ) : null}
         </div>
         <ul className="flex flex-wrap gap-2">
           {workspace.members.map((member) => (

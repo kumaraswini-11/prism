@@ -17,11 +17,10 @@ import {
 } from "@/data/issue";
 import { getWorkspaceLabels } from "@/data/label";
 import { getProjectById, getWorkspaceProjects } from "@/data/project";
-import { getWorkspaceTeams } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
 import {
-  getMemberRole,
   getWorkspaceMembers,
+  hasWorkspacePermission,
   requireWorkspaceAccess,
 } from "@/data/workspace";
 import { IssueDetail } from "@/features/issue/components/issue-detail";
@@ -31,7 +30,7 @@ import {
   type TimelineComment,
   type TimelineEvent,
 } from "@/features/issue/components/issue-timeline";
-import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
+import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
 
 async function IssueDetailContent({
   params,
@@ -52,23 +51,19 @@ async function IssueDetailContent({
     members,
     projects,
     workspaceLabels,
-    workspaceTeams,
     assignableCycles,
     comments,
     events,
     subIssues,
-    role,
   ] = await Promise.all([
     getTeamWorkflowStates(issue.teamId),
     getWorkspaceMembers(workspace.id),
     getWorkspaceProjects(workspace.id),
     getWorkspaceLabels(workspace.id),
-    getWorkspaceTeams(workspace.id),
     getWorkspaceAssignableCycles(workspace.id),
     getIssueComments(workspace.id, issue.id),
     getEntityTimeline(workspace.id, "issue", issue.id),
     getSubIssues(workspace.id, issue.id),
-    getMemberRole(workspace.id, session.user.id),
   ]);
 
   // One stream, two provenances — newest first. comment.created events are
@@ -121,7 +116,11 @@ async function IssueDetailContent({
     }
   }
 
-  const isAdmin = role === "owner" || role === "admin";
+  const canDeleteIssue = await hasWorkspacePermission(
+    workspace.id,
+    "issue",
+    "delete",
+  );
 
   const parent = issue.parentId
     ? await getParentSummary(workspace.id, issue.parentId)
@@ -185,41 +184,19 @@ async function IssueDetailContent({
             name: label.name,
             color: label.color,
           }))}
-        canDelete={isAdmin}
+        canDelete={canDeleteIssue}
       />
       <section className="py-4">
         <div className="flex items-center justify-between pb-3">
           <h2 className="text-sm font-medium text-muted-foreground">
             Sub-issues
           </h2>
-          <NewIssueDialog
+          <WorkspaceNewIssue
             workspaceSlug={workspaceSlug}
+            workspaceId={workspace.id}
             parentId={issue.id}
             defaultTeamId={issue.teamId}
             triggerLabel="Add sub-issue"
-            data={{
-              teams: workspaceTeams
-                .filter((team) => team.id === issue.teamId)
-                .map((team) => ({
-                  id: team.id,
-                  name: team.name,
-                  key: team.key,
-                })),
-              members: members.map((member) => ({
-                userId: member.userId,
-                name: member.name,
-              })),
-              labels: workspaceLabels,
-              projects: projects.map((project) => ({
-                id: project.id,
-                name: project.name,
-              })),
-              cycles: cycleOptions.map((cycle) => ({
-                id: cycle.id,
-                teamId: issue.teamId,
-                label: cycle.name,
-              })),
-            }}
           />
         </div>
         {subIssues.length > 0 ? (

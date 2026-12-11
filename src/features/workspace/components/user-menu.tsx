@@ -1,9 +1,8 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, Moon, Sun } from "lucide-react";
+import { ChevronsUpDown, CircleUserRound, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { GenericAvatar } from "@/components/generic-avatar";
 import {
@@ -19,20 +18,15 @@ type UserMenuProps = {
   name: string;
   email: string;
   image?: string | null;
+  workspaceSlug: string;
 };
 
 // The identity section at the sidebar foot — the Linear pattern. Sign-out
 // lives here permanently; the standalone SignOutButton stays for the
 // onboarding surface where no shell exists.
-export function UserMenu({ name, email, image }: UserMenuProps) {
+export function UserMenu({ name, email, image, workspaceSlug }: UserMenuProps) {
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
   const [signingOut, setSigningOut] = useState(false);
-  // Mounted gate: theme is client-only state — rendering the toggle label
-  // before hydration would mismatch the server HTML.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
   async function handleSignOut() {
     setSigningOut(true);
     await signOut();
@@ -68,28 +62,19 @@ export function UserMenu({ name, email, image }: UserMenuProps) {
         sideOffset={8}
         className="w-64"
       >
-        {mounted ? (
-          <>
-            <DropdownMenuItem
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
-              }
-            >
-              {resolvedTheme === "dark" ? (
-                <>
-                  <Sun className="size-4" aria-hidden />
-                  Light mode
-                </>
-              ) : (
-                <>
-                  <Moon className="size-4" aria-hidden />
-                  Dark mode
-                </>
-              )}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
+        <DropdownMenuItem
+          onClick={() =>
+            router.push(
+              `/settings/account/profile?from=${encodeURIComponent(workspaceSlug)}` as Parameters<
+                typeof router.push
+              >[0],
+            )
+          }
+        >
+          <CircleUserRound className="size-4" aria-hidden />
+          Account settings
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut} disabled={signingOut}>
           <LogOut className="size-4" aria-hidden />
           {signingOut ? "Signing out…" : "Sign out"}

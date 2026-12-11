@@ -1,4 +1,4 @@
-import type { FieldValues, UseFormReturn } from "react-hook-form";
+import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 
 // The one submit lifecycle for server-action forms, at the level where it
 // actually lives — the form, not any container. Validation has already run
@@ -10,16 +10,32 @@ export function actionSubmit<T extends FieldValues>(
   form: UseFormReturn<T>,
   action: (
     values: T,
-  ) => Promise<{ error?: string } | { ok?: unknown } | undefined>,
-  options?: { onSuccess?: (values: T) => void },
+  ) => Promise<
+    | { error?: string; fieldErrors?: Record<string, string[] | undefined> }
+    | { ok?: unknown }
+    | undefined
+  >,
+  options?: { onSuccess?: (values: T) => void; keepValuesOnSuccess?: boolean },
 ) {
   return async (values: T) => {
     const result = await action(values);
     if (result && "error" in result && result.error) {
-      form.setError("root", { message: result.error });
+      const fieldErrors = result.fieldErrors ?? {};
+      const entries = Object.entries(fieldErrors).filter(
+        (entry): entry is [string, string[]] =>
+          Array.isArray(entry[1]) && entry[1].length > 0,
+      );
+      for (const [field, messages] of entries) {
+        form.setError(field as Path<T>, { message: messages[0] });
+      }
+      // Keep a root message when there are no field-specific errors — server
+      // validation failures should never disappear silently.
+      if (entries.length === 0) {
+        form.setError("root", { message: result.error });
+      }
       return;
     }
-    form.reset();
+    form.reset(options?.keepValuesOnSuccess ? values : undefined);
     options?.onSuccess?.(values);
   };
 }

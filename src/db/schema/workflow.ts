@@ -10,19 +10,17 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
+import { WORKFLOW_CATEGORY_VALUES } from "@/lib/workflow-categories";
+
 import { organization, team } from "./auth";
 
 // Six fixed categories, closed set — behavior (completion, progress, the
 // started/completed/canceled timestamps) keys off the category, never the
 // name, so teams can rename and recolor freely when customization lands.
-export const workflowStateCategory = pgEnum("workflow_state_category", [
-  "triage",
-  "backlog",
-  "unstarted",
-  "started",
-  "completed",
-  "canceled",
-]);
+export const workflowStateCategory = pgEnum(
+  "workflow_state_category",
+  WORKFLOW_CATEGORY_VALUES,
+);
 
 export const workflowState = pgTable(
   "workflow_state",

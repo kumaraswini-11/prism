@@ -70,15 +70,21 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
 
         return (
           <Field data-invalid={fieldState.invalid} className={className}>
-            <div className="flex items-center justify-between gap-2">
-              <FieldLabel
-                htmlFor={field.name}
-                className={cn(labelSrOnly && "sr-only")}
-              >
+            {labelSrOnly && !labelAside ? (
+              <FieldLabel htmlFor={field.name} className="sr-only">
                 {label}
               </FieldLabel>
-              {labelAside}
-            </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel
+                  htmlFor={field.name}
+                  className={cn(labelSrOnly && "sr-only")}
+                >
+                  {label}
+                </FieldLabel>
+                {labelAside}
+              </div>
+            )}
             {children({
               ...field,
               id: field.name,

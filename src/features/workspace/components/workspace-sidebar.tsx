@@ -16,11 +16,13 @@ import { getWorkspaceTeams } from "@/data/team";
 import {
   getMemberRole,
   getUserWorkspaces,
+  hasWorkspacePermission,
   requireWorkspaceAccess,
 } from "@/data/workspace";
 import { SidebarNav } from "@/features/workspace/components/sidebar-nav";
 import { UserMenu } from "@/features/workspace/components/user-menu";
 import { WorkspaceSwitcher } from "@/features/workspace/components/workspace-switcher";
+import { hasRole } from "@/lib/permissions";
 
 // The workspace shell — server-composed: all request-time resolution
 // (workspace, workspace list, session user) happens here inside the layout's
@@ -38,13 +40,18 @@ export async function WorkspaceSidebar({
   // its own enforcement still cannot render inside an unauthorized shell.
   // cache() dedupes it against the page's own call — zero extra cost.
   const workspace = await requireWorkspaceAccess(slug);
-  const [session, workspaces, teams] = await Promise.all([
+  const [session, workspaces, teams, canCreateTeam] = await Promise.all([
     requireSession(),
     getUserWorkspaces(),
     getWorkspaceTeams(workspace.id),
+    hasWorkspacePermission(workspace.id, "team", "create"),
   ]);
   const role = await getMemberRole(workspace.id, session.user.id);
-  const isAdmin = role === "owner" || role === "admin";
+  // Product-level administration audience, not a capability shortcut: the
+  // owner-approved IA exposes the workspace-settings destination to workspace
+  // administrators while individual controls inside it remain permission-gated.
+  const showWorkspaceSettings =
+    hasRole(role, "owner") || hasRole(role, "admin");
 
   return (
     <Sidebar collapsible="icon">
@@ -59,13 +66,19 @@ export async function WorkspaceSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
-        <SidebarNav workspaceSlug={slug} teams={teams} isAdmin={isAdmin} />
+        <SidebarNav
+          workspaceSlug={slug}
+          teams={teams}
+          canCreateTeam={canCreateTeam}
+          showWorkspaceSettings={showWorkspaceSettings}
+        />
       </SidebarContent>
       <SidebarFooter className="p-2">
         <UserMenu
           name={session.user.name}
           email={session.user.email}
           image={session.user.image}
+          workspaceSlug={slug}
         />
       </SidebarFooter>
       <SidebarRail />

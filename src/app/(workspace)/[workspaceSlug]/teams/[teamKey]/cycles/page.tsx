@@ -11,7 +11,7 @@ import {
   getTeamCycles,
   isCycleOverdue,
 } from "@/data/cycle";
-import { requireTeamByKey } from "@/data/team";
+import { getTeamByKey } from "@/data/team";
 import { requireWorkspaceAccess } from "@/data/workspace";
 import {
   CycleList,
@@ -26,7 +26,7 @@ async function TeamCyclesContent({
 }) {
   const { workspaceSlug, teamKey } = await params;
   const workspace = await requireWorkspaceAccess(workspaceSlug);
-  const team = await requireTeamByKey(workspace.id, teamKey);
+  const team = await getTeamByKey(workspace.id, teamKey);
   if (!team) {
     notFound();
   }

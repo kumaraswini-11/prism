@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { createIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
@@ -33,6 +34,7 @@ import {
   createIssueSchema,
 } from "@/features/issue/schemas";
 import { LabelChip } from "@/features/label/components/label-chip";
+import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
 
 export type NewIssueData = {
   teams: { id: string; name: string; key: string }[];
@@ -51,24 +53,17 @@ export function NewIssueDialog({
   defaultTeamId,
   parentId,
   triggerLabel = "New issue",
+  listenToShortcut = false,
 }: {
   workspaceSlug: string;
   data: NewIssueData;
   defaultTeamId?: string;
   parentId?: string;
   triggerLabel?: string;
+  listenToShortcut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
-  // The keymap's `c` chord reaches this island by event — see
-  // workspace-keymap.tsx for why the coupling is loose on purpose.
-  useEffect(() => {
-    function onNewIssue() {
-      setOpen(true);
-    }
-    document.addEventListener("prism:new-issue", onNewIssue);
-    return () => document.removeEventListener("prism:new-issue", onNewIssue);
-  }, []);
   const [labels, setLabels] = useState<string[]>([]);
   const form = useForm<CreateIssueValues>({
     resolver: zodResolver(createIssueSchema),
@@ -81,6 +76,40 @@ export function NewIssueDialog({
       parentId: parentId ?? null,
     },
   });
+
+  const pathname = usePathname();
+  const teamRoutePrefix = `/${workspaceSlug}/teams/`;
+  const routeTeamKey = pathname.startsWith(teamRoutePrefix)
+    ? pathname.slice(teamRoutePrefix.length).split("/")[0]
+    : null;
+  const routeTeamId = routeTeamKey
+    ? data.teams.find((team) => team.key === routeTeamKey.toUpperCase())?.id
+    : undefined;
+
+  const prefillRouteTeam = useCallback(
+    (explicitTeamId?: string) => {
+      if (defaultTeamId) return;
+      const nextTeamId = explicitTeamId ?? routeTeamId;
+      if (nextTeamId && data.teams.some((team) => team.id === nextTeamId)) {
+        form.setValue("teamId", nextTeamId);
+      }
+    },
+    [data.teams, defaultTeamId, form, routeTeamId],
+  );
+
+  // Only the workspace-level instance listens for the keymap's `c` chord.
+  // Contextual menu actions can pass a team id without opening every mounted
+  // dialog instance at once.
+  useEffect(() => {
+    if (!listenToShortcut) return;
+    function onNewIssue(event: Event) {
+      setOpen(true);
+      const detail = (event as CustomEvent<{ teamId?: string }>).detail;
+      prefillRouteTeam(detail?.teamId);
+    }
+    document.addEventListener(NEW_ISSUE_EVENT, onNewIssue);
+    return () => document.removeEventListener(NEW_ISSUE_EVENT, onNewIssue);
+  }, [listenToShortcut, prefillRouteTeam]);
 
   const teamId = form.watch("teamId");
   // Workspace labels plus the chosen team's own labels — the write-path
@@ -124,7 +153,11 @@ export function NewIssueDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button size="sm" variant="outline">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => prefillRouteTeam()}
+          >
             <Plus aria-hidden />
             {triggerLabel}
           </Button>

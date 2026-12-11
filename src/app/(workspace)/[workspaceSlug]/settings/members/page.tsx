@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 
-import { GenericAvatar } from "@/components/generic-avatar";
 import {
   Card,
   CardContent,
@@ -8,21 +7,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/shadcn-ui/item";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
+import { requireSession } from "@/data/auth";
 import { getWorkspaceTeams } from "@/data/team";
 import {
+  getMemberRole,
   getPendingInvitations,
+  getWorkspaceMembers,
+  getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
+import {
+  MemberRows,
+  PendingInvitationRows,
+} from "@/features/settings/components/member-management";
 import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
 
 async function MembersSettings({
@@ -30,17 +28,29 @@ async function MembersSettings({
 }: {
   params: Promise<{ workspaceSlug: string }>;
 }) {
-  // params is request-time data on dynamic routes — awaited inside the
-  // Suspense boundary, never in the prerendered shell.
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
-  const [invitations, teams] = await Promise.all([
-    getPendingInvitations(workspace.id),
+  const [session, members, teams, permissions] = await Promise.all([
+    requireSession(),
+    getWorkspaceMembers(workspace.id),
     getWorkspaceTeams(workspace.id),
+    getWorkspacePermissions(workspace.id, [
+      "memberUpdate",
+      "memberDelete",
+      "invitationCreate",
+      "invitationCancel",
+    ]),
   ]);
+  // better-auth deliberately lets only invitation creators list pending
+  // invitations: invitation ids are acceptance links, so cancel-only members
+  // must not receive them merely to cancel them (verified in plugin dist).
+  const invitations = permissions.invitationCreate
+    ? await getPendingInvitations(workspace.id)
+    : [];
   const pending = invitations.filter(
     (invitation) => invitation.status === "pending",
   );
+  const currentRole = await getMemberRole(workspace.id, session.user.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -51,23 +61,25 @@ async function MembersSettings({
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Invite a teammate
-          </CardTitle>
-          <CardDescription>
-            Members can view and join all teams, projects and tasks in this
-            workspace. They receive an email with a link that expires in 48
-            hours.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <InviteMemberForm organizationId={workspace.id} teams={teams} />
-        </CardContent>
-      </Card>
+      {permissions.invitationCreate ? (
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Invite a teammate
+            </CardTitle>
+            <CardDescription>
+              Members can view and join all teams, projects and tasks in this
+              workspace. They receive an email with a link that expires in 48
+              hours.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InviteMemberForm organizationId={workspace.id} teams={teams} />
+          </CardContent>
+        </Card>
+      ) : null}
 
-      {pending.length > 0 ? (
+      {permissions.invitationCreate && pending.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle role="heading" aria-level={2}>
@@ -78,25 +90,12 @@ async function MembersSettings({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ItemGroup>
-              {pending.map((invitation) => (
-                <Item key={invitation.id} size="sm">
-                  <ItemMedia>
-                    <GenericAvatar name={invitation.email} />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle className="truncate">
-                      {invitation.email}
-                    </ItemTitle>
-                  </ItemContent>
-                  <ItemActions>
-                    <span className="text-xs text-muted-foreground capitalize">
-                      {invitation.role} — pending
-                    </span>
-                  </ItemActions>
-                </Item>
-              ))}
-            </ItemGroup>
+            <PendingInvitationRows
+              slug={slug}
+              invitations={pending}
+              canResend={permissions.invitationCreate}
+              canCancel={permissions.invitationCancel}
+            />
           </CardContent>
         </Card>
       ) : null}
@@ -108,31 +107,14 @@ async function MembersSettings({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ItemGroup>
-            {workspace.members.map((member) => (
-              <Item key={member.id} size="sm">
-                <ItemMedia>
-                  <GenericAvatar
-                    name={member.user?.name ?? member.userId}
-                    src={member.user?.image ?? undefined}
-                  />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle className="truncate">
-                    {member.user?.name ?? member.userId}
-                  </ItemTitle>
-                  <ItemDescription className="truncate">
-                    {member.user?.email}
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground capitalize">
-                    {member.role}
-                  </span>
-                </ItemActions>
-              </Item>
-            ))}
-          </ItemGroup>
+          <MemberRows
+            slug={slug}
+            members={members}
+            currentUserId={session.user.id}
+            currentRole={currentRole}
+            canUpdate={permissions.memberUpdate}
+            canRemove={permissions.memberDelete}
+          />
         </CardContent>
       </Card>
     </div>
@@ -158,10 +140,8 @@ export default function MembersPage({
   params: Promise<{ workspaceSlug: string }>;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <Suspense fallback={<MembersSkeleton />}>
-        <MembersSettings params={params} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<MembersSkeleton />}>
+      <MembersSettings params={params} />
+    </Suspense>
   );
 }
