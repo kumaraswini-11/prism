@@ -21,6 +21,7 @@ import {
   MemberRows,
   PendingInvitationRows,
 } from "@/features/settings/components/member-management";
+import { RolePermissionsDialog } from "@/features/settings/components/role-permissions-dialog";
 import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
 
 async function MembersSettings({
@@ -54,11 +55,14 @@ async function MembersSettings({
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
-        <p className="text-sm text-muted-foreground">
-          Who belongs to {workspace.name} and how they got here.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
+          <p className="text-sm text-muted-foreground">
+            Who belongs to {workspace.name} and how they got here.
+          </p>
+        </div>
+        <RolePermissionsDialog />
       </div>
 
       {permissions.invitationCreate ? (
@@ -68,9 +72,8 @@ async function MembersSettings({
               Invite a teammate
             </CardTitle>
             <CardDescription>
-              Members can view and join all teams, projects and tasks in this
-              workspace. They receive an email with a link that expires in 48
-              hours.
+              Choose their starting team and role. They receive an email with a
+              link that expires in 48 hours.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -124,9 +127,12 @@ async function MembersSettings({
 function MembersSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-hidden>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="h-4 w-64" />
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-32" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-8 w-28" />
       </div>
       <Skeleton className="h-40 rounded-xl" />
       <Skeleton className="h-40 rounded-xl" />

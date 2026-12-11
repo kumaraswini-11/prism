@@ -20,6 +20,12 @@ import {
   inviteMemberSchema,
 } from "@/features/workspace/schemas";
 import { organization } from "@/lib/auth-client";
+import { INVITABLE_WORKSPACE_ROLES } from "@/lib/permissions";
+
+const invitableRoleOptions = INVITABLE_WORKSPACE_ROLES.map((role) => ({
+  label: role === "admin" ? "Admin" : "Member",
+  value: role,
+}));
 
 export function InviteMemberForm({
   organizationId,
@@ -112,6 +118,36 @@ export function InviteMemberForm({
               )}
             </FormField>
           ) : null}
+          <FormField
+            control={form.control}
+            name="role"
+            label="Role"
+            labelSrOnly
+            className="flex-1 @lg:w-32 @lg:flex-none"
+          >
+            {(field) => (
+              <Select
+                items={invitableRoleOptions}
+                value={field.value}
+                onValueChange={field.onChange}
+              >
+                <SelectTrigger
+                  id={field.id}
+                  aria-invalid={field["aria-invalid"]}
+                  className="w-full"
+                >
+                  <SelectValue placeholder="Role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {invitableRoleOptions.map((role) => (
+                    <SelectItem key={role.value} value={role.value}>
+                      {role.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
           <Button
             type="submit"
             disabled={form.formState.isSubmitting}

@@ -19,7 +19,8 @@ async function Gate({ params }: { params: Promise<{ invitationId: string }> }) {
   const { invitationId } = await params;
   const session = await getSession();
   if (!session) {
-    redirect("/sign-in");
+    const callbackUrl = `/accept-invitation/${encodeURIComponent(invitationId)}`;
+    redirect(`/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
   return <AcceptInvitationCard invitationId={invitationId} />;
 }

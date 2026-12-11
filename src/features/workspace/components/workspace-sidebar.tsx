@@ -14,7 +14,6 @@ import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
 import { getWorkspaceTeams } from "@/data/team";
 import {
-  getMemberRole,
   getUserWorkspaces,
   hasWorkspacePermission,
   requireWorkspaceAccess,
@@ -22,7 +21,6 @@ import {
 import { SidebarNav } from "@/features/workspace/components/sidebar-nav";
 import { UserMenu } from "@/features/workspace/components/user-menu";
 import { WorkspaceSwitcher } from "@/features/workspace/components/workspace-switcher";
-import { hasRole } from "@/lib/permissions";
 
 // The workspace shell — server-composed: all request-time resolution
 // (workspace, workspace list, session user) happens here inside the layout's
@@ -46,13 +44,6 @@ export async function WorkspaceSidebar({
     getWorkspaceTeams(workspace.id),
     hasWorkspacePermission(workspace.id, "team", "create"),
   ]);
-  const role = await getMemberRole(workspace.id, session.user.id);
-  // Product-level administration audience, not a capability shortcut: the
-  // owner-approved IA exposes the workspace-settings destination to workspace
-  // administrators while individual controls inside it remain permission-gated.
-  const showWorkspaceSettings =
-    hasRole(role, "owner") || hasRole(role, "admin");
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-12 flex-row items-center border-b px-2 py-0">
@@ -70,7 +61,6 @@ export async function WorkspaceSidebar({
           workspaceSlug={slug}
           teams={teams}
           canCreateTeam={canCreateTeam}
-          showWorkspaceSettings={showWorkspaceSettings}
         />
       </SidebarContent>
       <SidebarFooter className="p-2">

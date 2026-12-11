@@ -21,11 +21,13 @@ import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { type SignUpValues, signUpSchema } from "@/features/auth/schemas";
+import { authPathWithCallback } from "@/lib/auth-callback";
 import { signUp } from "@/lib/auth-client";
 import { site } from "@/lib/site";
 
-export function SignUpForm() {
+export function SignUpForm({ callbackPath }: { callbackPath: string }) {
   const router = useRouter();
+  const acceptingInvitation = callbackPath.startsWith("/accept-invitation/");
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: "", email: "", password: "" },
@@ -36,7 +38,7 @@ export function SignUpForm() {
       name: values.name,
       email: values.email,
       password: values.password,
-      callbackURL: `${window.location.origin}/`,
+      callbackURL: `${window.location.origin}${callbackPath}`,
     });
     if (error) {
       form.setError("root", {
@@ -44,7 +46,7 @@ export function SignUpForm() {
       });
       return;
     }
-    router.push("/");
+    router.push(callbackPath as Parameters<typeof router.push>[0]);
     router.refresh();
   }
 
@@ -52,12 +54,20 @@ export function SignUpForm() {
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
         <CardTitle className="text-xl">
-          <h1>Create your workspace</h1>
+          <h1>
+            {acceptingInvitation
+              ? "Create your account"
+              : "Create your workspace"}
+          </h1>
         </CardTitle>
-        <CardDescription>{site.tagline}</CardDescription>
+        <CardDescription>
+          {acceptingInvitation
+            ? "Sign up to accept your workspace invitation"
+            : site.tagline}
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <OAuthButtons />
+        <OAuthButtons callbackPath={callbackPath} />
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
             <FormField control={form.control} name="name" label="Full name">
@@ -101,7 +111,7 @@ export function SignUpForm() {
         <p className="text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link
-            href="/sign-in"
+            href={authPathWithCallback("/sign-in", callbackPath)}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             Sign in

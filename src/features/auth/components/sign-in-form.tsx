@@ -20,10 +20,10 @@ import { EmailField } from "@/features/auth/components/email-field";
 import { OAuthButtons } from "@/features/auth/components/oauth-buttons";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { type SignInValues, signInSchema } from "@/features/auth/schemas";
-import { readAuthCallbackPath } from "@/lib/auth-callback";
+import { authPathWithCallback } from "@/lib/auth-callback";
 import { signIn } from "@/lib/auth-client";
 
-export function SignInForm() {
+export function SignInForm({ callbackPath }: { callbackPath: string }) {
   const router = useRouter();
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
@@ -31,7 +31,6 @@ export function SignInForm() {
   });
 
   async function onSubmit(values: SignInValues) {
-    const callbackPath = readAuthCallbackPath();
     const { data, error } = await signIn.email({
       email: values.email,
       password: values.password,
@@ -61,7 +60,7 @@ export function SignInForm() {
         <CardDescription>Sign in to continue to your workspace</CardDescription>
       </CardHeader>
       <CardContent>
-        <OAuthButtons />
+        <OAuthButtons callbackPath={callbackPath} />
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FieldGroup>
             <EmailField control={form.control} label="Work email" />
@@ -99,7 +98,7 @@ export function SignInForm() {
         <p className="text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
           <Link
-            href="/sign-up"
+            href={authPathWithCallback("/sign-up", callbackPath)}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             Sign up

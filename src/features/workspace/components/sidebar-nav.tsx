@@ -48,12 +48,10 @@ export function SidebarNav({
   workspaceSlug,
   teams,
   canCreateTeam,
-  showWorkspaceSettings,
 }: {
   workspaceSlug: string;
   teams: SidebarTeam[];
   canCreateTeam: boolean;
-  showWorkspaceSettings: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -224,24 +222,26 @@ export function SidebarNav({
         </SidebarGroupContent>
       </SidebarGroup>
 
-      {showWorkspaceSettings ? (
-        <SidebarGroup className="mt-auto">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  render={<Link href={settingsHref} />}
-                  isActive={pathname.startsWith(`/${workspaceSlug}/settings`)}
-                  tooltip="Workspace settings"
-                >
-                  <Settings aria-hidden />
-                  <span>Workspace settings</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      ) : null}
+      {/* Settings are visible to every workspace member because some
+          member-level work organization lives there (notably labels). Every
+          mutating control inside remains permission-gated; navigation
+          visibility is not the security boundary. */}
+      <SidebarGroup className="mt-auto">
+        <SidebarGroupContent>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link href={settingsHref} />}
+                isActive={pathname.startsWith(`/${workspaceSlug}/settings`)}
+                tooltip="Workspace settings"
+              >
+                <Settings aria-hidden />
+                <span>Workspace settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
     </>
   );
 }

@@ -45,7 +45,8 @@ If you believe one is needed, stop and ask the owner first — never just build 
 | Notifications/inbox, mentions, attachments           | Phase 5 — post-release                                                                                  |
 | Reports/analytics, goals                             | Phase 6 — post-release                                                                                  |
 | Integrations, public API, webhooks                   | Phase 7 — post-release                                                                                  |
-| Billing, SSO, MFA, enterprise                        | Phase 8 — post-release                                                                                  |
+| Billing, SSO, enterprise                             | Phase 8 — post-release                                                                                  |
+| Workspace-level MFA enforcement                      | User-level TOTP MFA shipped by later owner decision; enforcement/policy remains enterprise post-release |
 | **AI features, MCP**                                 | Owner-locked as the LAST lane, only after the non-AI product is stable                                  |
 
 ---
@@ -108,6 +109,29 @@ The endpoints Movement 2 depends on were verified in installed better-auth
   counter ("one row, one lock target for numbering" per its own schema
   comment). Cycle cadence config lands here as new columns; cycle numbering
   reuses the same batch-lock pattern. No new tenancy invention needed.
+
+### Owner-approved implementation addendum — 2026-12-11
+
+These later owner decisions supersede the older scaffold text above; the rest
+of the release shape and the Movement 4 release gate remain binding:
+
+1. **User-level TOTP MFA is implemented** with encrypted secrets, backup
+   codes, trusted-device sign-in, `/two-factor`, and audit events. The deferred
+   enterprise lane now means workspace/organization MFA enforcement and
+   policy — not the already-shipped account-level authenticator flow.
+2. **Account settings are route-based outside workspace settings**:
+   `/settings/account/profile` and `/settings/account/security`. Appearance is
+   part of Profile rather than a separate tab.
+3. **Workflow configuration lives inside the owning team's settings drilldown**
+   (`settings/teams/[teamKey]`), not as a separate top-level workspace-settings
+   tab. This matches the data model: workflow states are team-owned.
+4. **Workspace settings navigation is visible to every workspace member** while
+   every mutating control remains permission-gated. This is deliberate product
+   transparency and matches member-level label create/update capability; nav
+   visibility is never the security boundary.
+5. **Role permissions are fixed and read-only in v1.** The Members surface may
+   explain owner/admin/member capabilities, but custom roles and permission
+   editors remain enterprise expansion, not v1 scope.
 
 ---
 

@@ -65,6 +65,53 @@ export const member = ac.newRole({
 
 export const roles = { owner, admin, member };
 
+// The matrix is derived from the same role objects that enforce access. UI
+// copy can therefore explain the fixed role model without becoming a second,
+// divergent permission source. It is read-only product transparency, not a
+// custom-permission editor.
+function roleMatrixEntry(
+  label: string,
+  permission: Parameters<typeof member.authorize>[0],
+) {
+  return {
+    label,
+    member: member.authorize(permission).success,
+    admin: admin.authorize(permission).success,
+    owner: owner.authorize(permission).success,
+  };
+}
+
+export const WORKSPACE_ROLE_PERMISSION_MATRIX = [
+  roleMatrixEntry("Create and update issues", {
+    issue: ["create", "update"],
+  }),
+  roleMatrixEntry("Delete issues", { issue: ["delete"] }),
+  roleMatrixEntry("Create and update projects", {
+    project: ["create", "update"],
+  }),
+  roleMatrixEntry("Delete projects", { project: ["delete"] }),
+  roleMatrixEntry("Create and update cycles", {
+    cycle: ["create", "update"],
+  }),
+  roleMatrixEntry("Delete cycles", { cycle: ["delete"] }),
+  roleMatrixEntry("Create and update labels", {
+    label: ["create", "update"],
+  }),
+  roleMatrixEntry("Delete labels", { label: ["delete"] }),
+  roleMatrixEntry("Create comments", { comment: ["create"] }),
+  roleMatrixEntry("Invite people", { invitation: ["create"] }),
+  roleMatrixEntry("Change member roles", { member: ["update"] }),
+  roleMatrixEntry("Remove members", { member: ["delete"] }),
+  roleMatrixEntry("Create and configure teams", {
+    team: ["create", "update"],
+  }),
+  roleMatrixEntry("Delete teams", { team: ["delete"] }),
+  roleMatrixEntry("Update workspace identity", {
+    organization: ["update"],
+  }),
+  roleMatrixEntry("Delete workspace", { organization: ["delete"] }),
+] as const;
+
 export const WORKSPACE_ROLES = ["member", "admin", "owner"] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 

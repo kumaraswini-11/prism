@@ -2,16 +2,15 @@
 
 import { Button } from "@/components/shadcn-ui/button";
 import { Separator } from "@/components/shadcn-ui/separator";
-import { readAuthCallbackPath } from "@/lib/auth-callback";
 import { authClient } from "@/lib/auth-client";
 
 // GitHub was removed per the honest-UI rule — only providers with real
 // backing configuration get a button. Google is wired through Better Auth.
-export function OAuthButtons() {
+export function OAuthButtons({ callbackPath }: { callbackPath: string }) {
   function signInWithGoogle() {
     void authClient.signIn.social({
       provider: "google",
-      callbackURL: `${window.location.origin}${readAuthCallbackPath()}`,
+      callbackURL: `${window.location.origin}${callbackPath}`,
     });
   }
 

@@ -24,3 +24,13 @@ export async function requireSession() {
   }
   return session;
 }
+
+// Inverse gate for credential-entry routes. Keep it per-route rather than in
+// the auth layout: invitation acceptance, password reset, and the pre-session
+// two-factor challenge have intentionally different authentication states.
+export async function redirectIfAuthenticated() {
+  const session = await getSession();
+  if (session) {
+    redirect("/");
+  }
+}
