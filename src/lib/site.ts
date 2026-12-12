@@ -5,13 +5,13 @@
  */
 export const site = {
   name: "Prism",
-  tagline: "Turn unstructured ideas into shipping software.",
+  tagline: "The execution workspace for teams that ship.",
   description:
-    "Turn unstructured ideas into shipping software — an AI-native issue tracker and sprint workspace.",
+    "Plan cycles, track project health, and move issues through a fast, keyboard-first workflow — free of legacy tracker clutter.",
   keywords: [
     "issue tracker",
     "project management",
-    "sprint planning",
-    "AI project management",
+    "cycle planning",
+    "execution workspace",
   ],
 } as const;

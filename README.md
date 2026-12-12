@@ -1,142 +1,110 @@
 <div align="center">
 
+<img src="./docs/assets/prism-mark.svg" width="72" alt="Prism logo" />
+
 # Prism
 
-**Turn unstructured ideas into shipping software.**
+**The execution workspace for teams that ship.**
 
-An AI-native issue tracker and execution workspace built for speed — keyboard-first, low-clutter, and honest about what it does. The long-term ambition: refract messy product specs into clear, executable workflows with an AI-native engine.
+Plan cycles, track project health, and move issues through a fast, keyboard-first workflow — free of legacy tracker clutter.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.3-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Bun](https://img.shields.io/badge/Bun-1.4.5-FBF0DF?style=for-the-badge&logo=bun&logoColor=000000)](https://bun.sh/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-19-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?style=for-the-badge&logo=drizzle&logoColor=000000)](https://orm.drizzle.team/)
-[![better-auth](https://img.shields.io/badge/better--auth-1.7-4F46E5?style=for-the-badge)](https://better-auth.com/)
-[![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-components-000000?style=for-the-badge&logo=shadcnui&logoColor=white)](https://ui.shadcn.com/)
-[![nuqs](https://img.shields.io/badge/nuqs-2.10-E05338?style=for-the-badge)](https://nuqs.dev/)
-[![Zod](https://img.shields.io/badge/Zod-4.6-3E67B1?style=for-the-badge&logo=zod&logoColor=white)](https://zod.dev/)
-[![t3-env](https://img.shields.io/badge/t3--env-0.13-7D4CC8?style=for-the-badge)](https://env.t3.gg/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F97066?style=for-the-badge)](LICENSE)
+[Why Prism](#why-prism) · [Features](#features) · [Quickstart](#quickstart)
 
-![Prism Preview](./public/preview.png)
+[![CI](https://img.shields.io/github/actions/workflow/status/kumaraswini-11/prism/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/kumaraswini-11/prism/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-F97066?style=flat-square)](LICENSE)
+
+[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Bun](https://img.shields.io/badge/Bun-FBF0DF?style=flat-square&logo=bun&logoColor=000000)](https://bun.sh/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-C5F74F?style=flat-square&logo=drizzle&logoColor=000000)](https://orm.drizzle.team/)
+[![Better Auth](https://img.shields.io/badge/Better_Auth-18181B?style=flat-square)](https://www.better-auth.com/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+
+<!-- Product interface screenshots use illustrative demo data. -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/board-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/board-light.png" />
+  <img alt="Prism Kanban board showing filtered engineering work across backlog, todo, in progress, done, and canceled states" src="./docs/assets/board-dark.png" />
+</picture>
 
 </div>
 
 ---
 
-## Why Prism? (The Thought Process)
+## Why Prism?
 
-In optics, a **prism** takes a single beam of unstructured white light and splits it into an ordered, visible spectrum.
+In optics, a **prism** turns scattered white light into an ordered spectrum. Prism does the same for product execution — refracting scattered ideas, ownership, dates, priorities, and status into one clear operating picture.
 
-Modern software teams face the exact opposite problem with legacy tools: project trackers like Jira create heavy administrative overhead—forcing engineers to manually write tickets, groom backlogs, and drag cards across boards—while lightweight tools lack the hierarchy needed for real product delivery.
+Legacy trackers often bog teams down in configuration and manual ticket grooming, while lightweight tools can lack the structure required for real delivery. **Prism is built for both speed and structure:**
 
-**Prism bridges that gap:**
-
-- **Opinionated Speed over Endless Config:** Inspired by Linear's keyboard-first UX, zero-clutter layout, and structured hierarchy (`Projects → Issues → Sub-issues`).
-- **AI as the North Star:** The founding ambition is an AI-native engine — turning raw specs into structured issues and eliminating repetitive status busywork, embedded in the workflow rather than bolted on as a sidebar chatbot. **This engine is not built yet** — the execution foundation below is what it will stand on, and it is being built first, properly.
-- **Eye-First Interface:** Built with low-glare dark/light surfaces and warm accents designed for multi-hour daily focus without visual fatigue.
-
----
-
-## Core Features (what exists today)
-
-### 1. Workspace & Hierarchical Issue Tracking
-
-- **Multi-Tenant Workspaces & RBAC:** Create workspaces, invite teammates, and manage role-based access (`Owner`, `Admin`, `Member`).
-- **Structured Work Modeling:** Organize deliverables across **Projects → Issues → Sub-issues** with priorities (`Urgent`, `High`, `Medium`, `Low`), per-team status workflows, labels, assignees, and due dates.
-- **Dual-Lens Execution Views:** Switch between an interactive **drag-and-drop Kanban board** (fractional indexing — O(1) reorders, no position renumbering) and a **high-density list view**.
-- **URL-Native Filtering:** Filter by state, assignee, priority, label, project, and cycle — the URL _is_ the state, so every filtered view is shareable by copying the link.
-- **Saved Views:** Name and keep a team's filtered lens (display mode included) — workspace-shared, one click to reapply.
-- **My Work:** A personal execution surface across all teams — everything assigned to you grouped by execution state, everything you created, one click from anywhere.
-
-### 2. Keyboard-First, Honestly
-
-- **Command Palette (`Cmd/Ctrl + K`):** Jump anywhere, search every issue by key or title, create projects and teams — with a visible header trigger so the feature is discoverable, not tribal knowledge.
-- **Navigation Chords:** `g h` Home, `g m` My Work, `g p` Projects; `c` creates an issue; `?` opens the shortcut reference sheet. Chords never fire while typing.
-- **Full keyboard operability:** creation dialogs autofocus, Enter submits, Escape closes — verified as a release gate, not assumed.
-
-### 3. Engineering Integrity
-
-- **Honest UI as a hard rule:** no dead controls — if a control renders, it works; if a permission forbids it, it doesn't render.
-- **Scale-tested, not scale-assumed:** seeded probes (500+ issues in one team) measure degradation points empirically; concurrency probes hammer ordering writes to prove correctness.
-- **Cross-tenant isolation enforced in the data layer** and verified by probe — not by carefulness.
+- **Keyboard-first velocity:** Navigate boards, filter views, and update issues with `Cmd/Ctrl + K`, navigation chords, and keyboard-operable dialogs.
+- **Structured without friction:** Workspaces contain teams; teams run cycles and execute issues, while workspace-level projects group delivery across teams.
+- **Honest execution data:** Computed progress, explicit cycle state, enforced permissions, and rendered-of-total scale counts — no decorative product truth.
+- **AI-native by design, not by buzzword:** The long-term vision is spec-to-execution automation. That AI engine is deliberately roadmap scope, not shipped v1 functionality; today's release builds the reliable work graph it will stand on.
 
 ---
 
-## Roadmap
+## Features
 
-- [x] Core Auth, Multi-Workspace RBAC & Issue Hierarchy
-- [x] Interactive Kanban Board & Filterable List View
-- [x] Command palette, navigation chords & keyboard-first operability
-- [x] My Work surface & saved views
-- [ ] **AI Spec-to-Tasks Engine** (the north star — streams structured task breakdowns from raw specs; not started)
-- [x] **Sprints / Cycles** (explicit activation/completion with rollover of unfinished issues)
-- [ ] **Intake / Triage workflows** (post-release forms/intake lane, not part of v1)
-- [ ] **Semantic Duplicate Detection** (`pgvector` similarity checks while creating issues)
-- [ ] **Two-Way GitHub Integration** (auto-move issues to _In Review_ / _Done_ on PR events)
+### Plan & execute
 
----
+- **Issues & sub-issues:** Parent/child issue hierarchy with priorities, estimates, assignees, labels, due dates, comments, and activity timelines.
+- **Unified Kanban & list views:** A drag-and-drop board backed by fractional indexing, plus a high-density list sharing the same manual order.
+- **URL-native filters & saved views:** Filter by state, assignee, priority, label, project, or cycle — then bookmark or share the exact lens.
+- **My Work:** Focus on open work assigned to you, then jump back into recently created issues across teams.
 
-## Architecture & Tech Stack
+### Run cycles & track projects
 
-| Layer                 | Technology                                     | Rationale                                                                                                             |
-| :-------------------- | :--------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| **Framework**         | **Next.js 16 (App Router)**                    | Unified full-stack TypeScript codebase with Server Components, Server Actions, and native streaming for AI responses. |
-| **Runtime & Tooling** | **Bun**                                        | Ultra-fast dependency resolution and script execution.                                                                |
-| **UI & Styling**      | **React 19, Tailwind CSS, shadcn/ui, base-ui** | Accessible, composable primitives with honest interaction semantics.                                                  |
-| **Validation & API**  | **Zod + Server Actions**                       | End-to-end type safety and strict schema validation across client and server boundaries.                              |
-| **Database & ORM**    | **PostgreSQL + Drizzle ORM**                   | Relational integrity for workspaces, hierarchies, permissions, and future `pgvector` embeddings.                      |
-| **Auth**              | **better-auth**                                | Session management, multi-tenant organizations, and enforced permissions in the data layer.                           |
+- **Deliberate cycle management:** Explicit upcoming, active, and completed cycles; one active cycle per team; cadence continuity; lossless rollover of unfinished work.
+- **Honest project health:** Progress computed from non-canceled issues alongside `On track`, `At risk`, and `Off track` project updates.
+- **Workspace Home:** A consolidated operational dashboard for assigned work, active cycles, project health, and recent activity.
 
-Internal invariants (data-access layering, audit discipline, caching rules) are documented in `AGENTS.md`; product evolution is specced in `docs/spec/`.
+### Administer securely & scale honestly
+
+- **Workspaces & RBAC:** Multi-tenant organizations with teams, email invitations, and fixed `Owner` / `Admin` / `Member` access control.
+- **Team operations:** Configure workflow states, workspace/team labels, cadence, team keys, and archive behavior without leaving settings.
+- **Account protection:** Email/password authentication, Google OAuth support, TOTP multi-factor authentication with backup codes, and active-session management.
+- **Bounded scale performance:** Per-state SQL windowing keeps large team boards bounded, with rendered-of-total counts and explicit hidden-row disclosure.
 
 ---
 
-## Getting Started
+## Quickstart
 
-### Prerequisites
+**Prerequisites:** Node.js `>= 20.9`, [Bun](https://bun.sh/) `>= 1.4`, and a [Neon](https://neon.com/) PostgreSQL database.
 
-- [Bun](https://bun.sh/) `>= 1.4` installed
-- A PostgreSQL database instance (local or hosted via Neon / Supabase)
+```bash
+# 1. Clone and install dependencies
+git clone https://github.com/kumaraswini-11/prism.git
+cd prism
+bun install
 
-### Installation
+# 2. Create your environment file
+cp .env.example .env
+# Edit .env and set BETTER_AUTH_SECRET + DATABASE_URL before continuing
 
-1. **Clone the repository**
+# 3. Apply the committed migrations, then start the dev server
+bun run db:migrate
+bun run dev
+```
 
-   ```bash
-   git clone https://github.com/<your-username>/prism.git
-   cd prism
-   ```
+Open [http://localhost:3000](http://localhost:3000).
 
-2. **Install dependencies**
+Configure Resend and Google OAuth variables for real email delivery and social sign-in; production validation expects them. See [`.env.example`](.env.example) for the full contract.
 
-   ```bash
-   bun i
-   ```
+### Verify changes
 
-3. **Configure environment variables**
+```bash
+bun run lint
+bun run typecheck
+bun run build
+```
 
-   ```bash
-   cp .env.example .env
-   ```
-
-4. **Generate and apply the database migrations**
-
-   ```bash
-   bun run db:generate
-   bun run db:migrate
-   ```
-
-5. **Start the development server**
-
-   ```bash
-   bun run dev
-   ```
+Manual domain probes live in [`scripts/`](scripts/) and are intentionally explicit operator utilities, not part of application startup.
 
 ---
 
 ## License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.

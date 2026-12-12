@@ -1,0 +1,9 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <title>Prism</title>
+  <rect width="64" height="64" rx="14" fill="#121417"/>
+  <g transform="translate(4 4) scale(2.3333)" fill="none">
+    <path d="M12 4.5L19.5 18H4.5L12 4.5Z" stroke="#F97066" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M12 4.5L16.5 18" stroke="#F97066" stroke-width="1.4" stroke-opacity="0.65"/>
+    <path d="M8.5 12.25L18.5 14.5" stroke="#F97066" stroke-width="1.2" stroke-opacity="0.45"/>
+  </g>
+</svg>

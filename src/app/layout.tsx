@@ -5,6 +5,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/shadcn-ui/toast";
 import { TooltipProvider } from "@/components/shadcn-ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { env } from "@/env";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(env.BETTER_AUTH_URL),
   title: {
     default: site.name,
     template: `%s | ${site.name}`,
@@ -27,17 +29,23 @@ export const metadata: Metadata = {
   applicationName: site.name,
   keywords: [...site.keywords],
   openGraph: {
-    title: site.name,
+    title: `${site.name} — ${site.tagline}`,
     description: site.description,
+    url: env.BETTER_AUTH_URL,
     siteName: site.name,
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} — ${site.tagline}`,
+    description: site.description,
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F7F4" },
+    { media: "(prefers-color-scheme: dark)", color: "#121417" },
   ],
 };
 
