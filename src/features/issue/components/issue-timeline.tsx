@@ -8,6 +8,7 @@ import {
   deleteCommentAction,
 } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
 import { GenericAvatar } from "@/components/generic-avatar";
+import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import { describeEvent } from "@/features/activity/describe-event";
@@ -32,6 +33,11 @@ export type TimelineComment = {
   createdAt: Date;
 };
 
+// Relative timestamps render with suppressHydrationWarning: server and
+// client format the same instant at slightly different "now"s, and a
+// minute boundary crossing between them is clock skew, not a mismatch
+// worth tearing down the tree for — the documented React escape hatch,
+// scoped to exactly these two elements.
 // One stream, two provenances (D11): audit events render as quiet single
 // lines, comments as full cards. The composer is honest about what it does
 // — a comment, posted, with no formatting promises the format can't keep.
@@ -50,17 +56,22 @@ export function IssueTimeline({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  async function post() {
+  function post() {
     if (body.trim().length === 0) {
       return;
     }
     setError(null);
-    const result = await createCommentAction(workspaceSlug, { issueId, body });
-    if ("error" in result) {
-      setError(result.error);
-      return;
-    }
-    setBody("");
+    startTransition(async () => {
+      const result = await createCommentAction(workspaceSlug, {
+        issueId,
+        body,
+      });
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      setBody("");
+    });
   }
 
   return (
@@ -80,24 +91,17 @@ export function IssueTimeline({
                   {entry.authorName ?? "A former member"}
                 </span>
                 <time
+                  suppressHydrationWarning
                   dateTime={entry.createdAt.toISOString()}
                   className="text-xs text-muted-foreground"
                 >
                   {formatDistanceToNow(entry.createdAt, { addSuffix: true })}
                 </time>
                 {entry.authorId === currentUserId ? (
-                  <button
-                    type="button"
-                    className="ml-auto text-xs text-destructive/70 transition-colors hover:text-destructive hover:underline"
-                    disabled={isPending}
-                    onClick={() =>
-                      startTransition(async () => {
-                        await deleteCommentAction(workspaceSlug, entry.id);
-                      })
-                    }
-                  >
-                    Delete
-                  </button>
+                  <CommentDeleteControl
+                    workspaceSlug={workspaceSlug}
+                    commentId={entry.id}
+                  />
                 ) : null}
               </div>
               <p className="text-sm whitespace-pre-wrap">{entry.body}</p>
@@ -117,6 +121,7 @@ export function IssueTimeline({
                   </span>{" "}
                   {phrase}{" "}
                   <time
+                    suppressHydrationWarning
                     dateTime={entry.createdAt.toISOString()}
                     className="text-xs"
                   >
@@ -153,5 +158,46 @@ export function IssueTimeline({
         </div>
       </div>
     </div>
+  );
+}
+
+// Per-comment delete control: two-step inline confirmation (the shared
+// low-blast-radius pattern) with its own pending and error state, so a
+// failed delete is reported next to the comment it failed on.
+function CommentDeleteControl({
+  workspaceSlug,
+  commentId,
+}: {
+  workspaceSlug: string;
+  commentId: string;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  return (
+    <span className="ml-auto inline-flex items-center gap-1">
+      {error ? (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      ) : null}
+      <InlineDeleteConfirmation
+        size="xs"
+        confirming={confirming}
+        onConfirmingChange={setConfirming}
+        isPending={isPending}
+        onConfirm={() => {
+          setError(null);
+          startTransition(async () => {
+            const result = await deleteCommentAction(workspaceSlug, commentId);
+            if ("error" in result) {
+              setError(result.error);
+              setConfirming(false);
+            }
+          });
+        }}
+      />
+    </span>
   );
 }

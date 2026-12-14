@@ -39,4 +39,9 @@ jobs:
         run: bunx tsc --noEmit
 
       - name: Build
+        # Next.js evaluates the production auth module while collecting page
+        # data. This non-credential placeholder only satisfies Better Auth's
+        # production default-secret guard; the build artifact is discarded.
+        env:
+          BETTER_AUTH_SECRET: ci-build-only-placeholder-secret-0123456789abcdef
         run: bun run build

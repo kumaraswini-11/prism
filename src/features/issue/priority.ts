@@ -29,7 +29,12 @@ const NO_PRIORITY: PriorityDefinition = {
 
 export const PRIORITIES: readonly PriorityDefinition[] = [
   NO_PRIORITY,
-  { value: 1, label: "Urgent", icon: OctagonAlert, color: "#FC7840" },
+  {
+    value: 1,
+    label: "Urgent",
+    icon: OctagonAlert,
+    color: "var(--priority-urgent)",
+  },
   { value: 2, label: "High", icon: SignalHigh },
   { value: 3, label: "Medium", icon: SignalMedium },
   { value: 4, label: "Low", icon: SignalLow },

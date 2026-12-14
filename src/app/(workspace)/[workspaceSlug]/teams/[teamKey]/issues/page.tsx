@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -19,7 +20,6 @@ import {
   hasWorkspacePermission,
   requireWorkspaceAccess,
 } from "@/data/workspace";
-import { IssueBoard } from "@/features/issue/components/issue-board";
 import { IssueFilterBar } from "@/features/issue/components/issue-filter-bar";
 import { IssueList } from "@/features/issue/components/issue-list";
 import { SaveViewButton } from "@/features/issue/components/save-view-button";
@@ -30,6 +30,16 @@ import {
   parseIssueFilters,
   serializeFilters,
 } from "@/features/issue/filter-params";
+
+// Lazy by display mode: the kanban primitive pulls in the entire
+// pragmatic-drag-and-drop stack, and list-view users (the default) must
+// never pay for drag mechanics they cannot see. Server-rendered on demand
+// when the board IS the display — the split is purely a bundle decision.
+const IssueBoard = dynamic(() =>
+  import("@/features/issue/components/issue-board").then(
+    (module) => module.IssueBoard,
+  ),
+);
 
 async function TeamIssuesContent({
   params,

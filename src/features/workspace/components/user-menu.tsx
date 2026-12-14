@@ -29,9 +29,15 @@ export function UserMenu({ name, email, image, workspaceSlug }: UserMenuProps) {
   const [signingOut, setSigningOut] = useState(false);
   async function handleSignOut() {
     setSigningOut(true);
-    await signOut();
-    router.push("/sign-in");
-    router.refresh();
+    try {
+      await signOut();
+      router.push("/sign-in");
+      router.refresh();
+    } catch {
+      // A failed sign-out leaves the session alive — the honest state is
+      // the control back in reach, not a spinner frozen mid-sentence.
+      setSigningOut(false);
+    }
   }
 
   return (

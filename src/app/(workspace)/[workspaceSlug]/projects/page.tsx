@@ -9,15 +9,7 @@ import { getWorkspaceProjectSummaries } from "@/data/project";
 import { requireWorkspaceAccess } from "@/data/workspace";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { formatDateShort } from "@/lib/date";
-
-const STATUS_LABELS: Record<string, string> = {
-  backlog: "Backlog",
-  planned: "Planned",
-  started: "Started",
-  paused: "Paused",
-  completed: "Completed",
-  canceled: "Canceled",
-};
+import { PROJECT_STATUS_LABELS } from "@/lib/project-status";
 
 async function ProjectsContent({
   params,
@@ -62,7 +54,7 @@ async function ProjectsContent({
                 </span>
                 {project.involved.length > 0 ? (
                   <span
-                    className="flex items-center -space-x-1.5"
+                    className="hidden items-center -space-x-1.5 md:flex"
                     title={
                       project.involved.length === 1
                         ? `1 person involved`
@@ -85,16 +77,16 @@ async function ProjectsContent({
                   </span>
                 ) : null}
                 {project.issueCount > 0 ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">
+                  <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
                     {project.issueCount}{" "}
                     {project.issueCount === 1 ? "issue" : "issues"}
                   </span>
                 ) : null}
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {STATUS_LABELS[project.status] ?? project.status}
+                  {PROJECT_STATUS_LABELS[project.status] ?? project.status}
                 </span>
                 {project.targetDate ? (
-                  <span className="shrink-0 text-xs text-muted-foreground">
+                  <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">
                     {formatDateShort(project.targetDate)}
                   </span>
                 ) : null}

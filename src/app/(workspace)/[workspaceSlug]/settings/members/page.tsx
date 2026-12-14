@@ -68,9 +68,7 @@ async function MembersSettings({
       {permissions.invitationCreate ? (
         <Card>
           <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Invite a teammate
-            </CardTitle>
+            <CardTitle render={<h2>Invite a teammate</h2>} />
             <CardDescription>
               Choose their starting team and role. They receive an email with a
               link that expires in 48 hours.
@@ -85,9 +83,7 @@ async function MembersSettings({
       {permissions.invitationCreate && pending.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Pending invitations
-            </CardTitle>
+            <CardTitle render={<h2>Pending invitations</h2>} />
             <CardDescription>
               Sent but not yet accepted — links expire 48 hours after sending.
             </CardDescription>
@@ -105,9 +101,7 @@ async function MembersSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Members
-          </CardTitle>
+          <CardTitle render={<h2>Members</h2>} />
         </CardHeader>
         <CardContent>
           <MemberRows

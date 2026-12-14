@@ -13,6 +13,7 @@ import {
   setDefaultWorkflowStateAction,
 } from "@/app/(workspace)/[workspaceSlug]/settings/teams/actions";
 import { FormField } from "@/components/form-field";
+import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -32,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { InlineDeleteConfirmation } from "@/features/settings/components/inline-delete-confirmation";
 import { useSettingsAction } from "@/features/settings/components/use-settings-action";
 import { workflowStateSchema } from "@/features/settings/schemas";
 import { actionSubmit } from "@/lib/action-submit";

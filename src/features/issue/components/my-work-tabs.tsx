@@ -1,5 +1,6 @@
 "use client";
 
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import type { ReactNode } from "react";
 
 import {
@@ -23,8 +24,16 @@ export function MyWorkTabs({
   assigned: ReactNode;
   created: ReactNode;
 }) {
+  // The active tab is URL state (?tab=) like every other piece of
+  // workspace UI state — deep-linkable, back-button-aware. Shallow because
+  // both lists are already server-rendered in the slots; nothing refetches.
+  const [tab, setTab] = useQueryState(
+    "tab",
+    parseAsStringLiteral(["assigned", "created"]).withDefault("assigned"),
+  );
+
   return (
-    <Tabs defaultValue="assigned">
+    <Tabs value={tab} onValueChange={(value) => void setTab(value)}>
       <TabsList>
         <TabsTrigger value="assigned">
           Assigned

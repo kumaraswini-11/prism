@@ -28,10 +28,12 @@ function requiredInProduction<T extends z.ZodType>(schema: T) {
   return process.env.NODE_ENV === "production" ? schema : schema.optional();
 }
 
+const localAppUrl = "http://localhost:3000";
+
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.url().default("http://localhost:3000"),
+    BETTER_AUTH_URL: z.url(),
     // Required in production; optional in development so the app can boot
     // for UI work before credentials are provisioned. Auth itself simply
     // cannot function until they exist.
@@ -48,7 +50,13 @@ export const env = createEnv({
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    // Validation-skipped analysis/build contexts still need a syntactically
+    // valid metadata base. Real runtime boots do not get this fallback —
+    // a missing canonical URL must fail validation instead of silently
+    // becoming localhost in production.
+    BETTER_AUTH_URL:
+      process.env.BETTER_AUTH_URL ??
+      (process.env.SKIP_ENV_VALIDATION === "true" ? localAppUrl : undefined),
     DATABASE_URL: process.env.DATABASE_URL,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,

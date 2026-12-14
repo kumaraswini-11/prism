@@ -37,10 +37,14 @@ export async function WorkspaceSidebar({
   // workspace data itself, but this check means any future page that forgets
   // its own enforcement still cannot render inside an unauthorized shell.
   // cache() dedupes it against the page's own call — zero extra cost.
+  // The slug-independent reads start before the tenancy await — their
+  // latency overlaps it instead of queuing behind it.
+  const sessionPromise = requireSession();
+  const workspacesPromise = getUserWorkspaces();
   const workspace = await requireWorkspaceAccess(slug);
   const [session, workspaces, teams, canCreateTeam] = await Promise.all([
-    requireSession(),
-    getUserWorkspaces(),
+    sessionPromise,
+    workspacesPromise,
     getWorkspaceTeams(workspace.id),
     hasWorkspacePermission(workspace.id, "team", "create"),
   ]);

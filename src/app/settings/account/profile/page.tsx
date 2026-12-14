@@ -43,9 +43,7 @@ async function ProfileSettings({
     >
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Identity
-          </CardTitle>
+          <CardTitle render={<h2>Identity</h2>} />
           <CardDescription>
             Your email is {session.user.email}. It identifies this account
             across every workspace.
@@ -61,9 +59,7 @@ async function ProfileSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Appearance
-          </CardTitle>
+          <CardTitle render={<h2>Appearance</h2>} />
           <CardDescription>
             Choose how Prism looks in this browser.
           </CardDescription>

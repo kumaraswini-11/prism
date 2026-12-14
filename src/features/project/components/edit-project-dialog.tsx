@@ -1,9 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 
 import { updateProjectAction } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -12,27 +15,32 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
+import { FieldError } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/shadcn-ui/select";
 import { Textarea } from "@/components/shadcn-ui/textarea";
+import {
+  type EditProjectValues,
+  editProjectSchema,
+} from "@/features/project/schemas";
+import { actionSubmit } from "@/lib/action-submit";
+import { PROJECT_STATUS_OPTIONS, PROJECT_STATUSES } from "@/lib/project-status";
 
 // Edit-everything in one dialog — the lifecycle fields the create dialog
 // never asked for. Server truth is revalidated on submit; this dialog owns
 // only draft state. Date inputs are plain date types: yyyy-mm-dd end to
 // end, no timezone arithmetic anywhere, matching the schema's design.
-const STATUSES = [
-  { value: "backlog", label: "Backlog" },
-  { value: "planned", label: "Planned" },
-  { value: "started", label: "Started" },
-  { value: "paused", label: "Paused" },
-  { value: "completed", label: "Completed" },
-  { value: "canceled", label: "Canceled" },
-] as const;
-
 type Project = {
   id: string;
   name: string;
   description: string | null;
-  status: (typeof STATUSES)[number]["value"];
+  status: (typeof PROJECT_STATUSES)[number]["value"];
   leadId: string | null;
   startDate: string | null;
   targetDate: string | null;
@@ -48,33 +56,56 @@ export function EditProjectDialog({
   members: { id: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    startTransition(async () => {
-      const result = await updateProjectAction(workspaceSlug, {
+  const form = useForm<EditProjectValues>({
+    resolver: zodResolver(editProjectSchema),
+    defaultValues: {
+      name: project.name,
+      description: project.description ?? "",
+      status: project.status,
+      leadId: project.leadId ?? "",
+      startDate: project.startDate ?? "",
+      targetDate: project.targetDate ?? "",
+    },
+  });
+  const onSubmit = actionSubmit(
+    form,
+    (values) =>
+      updateProjectAction(workspaceSlug, {
         projectId: project.id,
-        name: String(data.get("name") ?? ""),
-        description: String(data.get("description") ?? "") || null,
-        status: String(data.get("status") ?? project.status),
-        leadId: String(data.get("leadId") ?? "") || null,
-        startDate: String(data.get("startDate") ?? "") || null,
-        targetDate: String(data.get("targetDate") ?? "") || null,
-      });
-      if ("error" in result && result.error) {
-        setError(result.error);
-        return;
-      }
-      setError(null);
-      setOpen(false);
-    });
-  }
+        name: values.name,
+        description: values.description || null,
+        status: values.status,
+        leadId: values.leadId || null,
+        startDate: values.startDate || null,
+        targetDate: values.targetDate || null,
+      }),
+    { onSuccess: () => setOpen(false), keepValuesOnSuccess: true },
+  );
+
+  const memberItems = [
+    { value: "", label: "No lead" },
+    ...members.map((member) => ({ value: member.id, label: member.name })),
+  ];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          // Re-seed draft state from server truth on every open — a
+          // cancelled edit must never haunt the next one.
+          form.reset({
+            name: project.name,
+            description: project.description ?? "",
+            status: project.status,
+            leadId: project.leadId ?? "",
+            startDate: project.startDate ?? "",
+            targetDate: project.targetDate ?? "",
+          });
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger
         render={
           <Button variant="outline" size="sm" aria-label="Edit project" />
@@ -87,89 +118,91 @@ export function EditProjectDialog({
         <DialogHeader>
           <DialogTitle>Edit project</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
-          <div className="space-y-1">
-            <label htmlFor="ep-name" className="text-sm font-medium">
-              Name
-            </label>
-            <Input
-              id="ep-name"
-              name="name"
-              defaultValue={project.name}
-              required
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="ep-desc" className="text-sm font-medium">
-              Description
-            </label>
-            <Textarea
-              id="ep-desc"
-              name="description"
-              defaultValue={project.description ?? ""}
-              rows={3}
-            />
-          </div>
+        <form
+          noValidate
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="flex flex-col gap-4"
+        >
+          <FormField control={form.control} name="name" label="Name">
+            {(field) => <Input {...field} />}
+          </FormField>
+          <FormField
+            control={form.control}
+            name="description"
+            label="Description"
+          >
+            {(field) => <Textarea {...field} rows={3} />}
+          </FormField>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="ep-status" className="text-sm font-medium">
-                Status
-              </label>
-              <select
-                id="ep-status"
-                name="status"
-                defaultValue={project.status}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-              >
-                {STATUSES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="ep-lead" className="text-sm font-medium">
-                Lead
-              </label>
-              <select
-                id="ep-lead"
-                name="leadId"
-                defaultValue={project.leadId ?? ""}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-              >
-                <option value="">No lead</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="ep-start" className="text-sm font-medium">
-                Start date
-              </label>
-              <Input
-                id="ep-start"
-                name="startDate"
-                type="date"
-                defaultValue={project.startDate ?? ""}
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="ep-target" className="text-sm font-medium">
-                Target date
-              </label>
-              <Input
-                id="ep-target"
-                name="targetDate"
-                type="date"
-                defaultValue={project.targetDate ?? ""}
-              />
-            </div>
+            <FormField control={form.control} name="status" label="Status">
+              {(field) => (
+                <Select
+                  items={PROJECT_STATUS_OPTIONS}
+                  value={field.value}
+                  onValueChange={(value) => field.onChange(value)}
+                >
+                  <SelectTrigger
+                    id={field.id}
+                    aria-invalid={field["aria-invalid"]}
+                    aria-describedby={field["aria-describedby"]}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_STATUSES.map((status) => (
+                      <SelectItem key={status.value} value={status.value}>
+                        {status.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+            <FormField control={form.control} name="leadId" label="Lead">
+              {(field) => (
+                <Select
+                  items={memberItems}
+                  value={field.value}
+                  onValueChange={(value) => field.onChange(value)}
+                >
+                  <SelectTrigger
+                    id={field.id}
+                    aria-invalid={field["aria-invalid"]}
+                    aria-describedby={field["aria-describedby"]}
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">No lead</SelectItem>
+                    {members.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+            <FormField
+              control={form.control}
+              name="startDate"
+              label="Start date"
+            >
+              {(field) => <Input {...field} type="date" />}
+            </FormField>
+            <FormField
+              control={form.control}
+              name="targetDate"
+              label="Target date"
+            >
+              {(field) => <Input {...field} type="date" />}
+            </FormField>
           </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {form.formState.errors.root ? (
+            <FieldError errors={[form.formState.errors.root]} />
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -178,8 +211,8 @@ export function EditProjectDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "Saving…" : "Save changes"}
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </form>

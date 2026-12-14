@@ -121,9 +121,7 @@ async function TeamSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            General
-          </CardTitle>
+          <CardTitle render={<h2>General</h2>} />
           <CardDescription>
             The team's display name and issue identifier prefix.
           </CardDescription>
@@ -173,9 +171,7 @@ async function TeamSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Members
-          </CardTitle>
+          <CardTitle render={<h2>Members</h2>} />
           <CardDescription>
             Team membership records who belongs to this team. It does not
             restrict workspace access.
@@ -212,9 +208,7 @@ async function TeamSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Cycles
-          </CardTitle>
+          <CardTitle render={<h2>Cycles</h2>} />
           <CardDescription>
             How long this team's automatically rolling cycles last.
           </CardDescription>
@@ -235,9 +229,7 @@ async function TeamSettings({
       {canConfigureTeam || permissions.teamDelete ? (
         <Card className="border-destructive/40">
           <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Danger zone
-            </CardTitle>
+            <CardTitle render={<h2>Danger zone</h2>} />
             <CardDescription>
               Lifecycle actions with broader or irreversible consequences.
             </CardDescription>

@@ -51,9 +51,7 @@ export function TeamWorkflowSection({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle role="heading" aria-level={2}>
-            Workflow
-          </CardTitle>
+          <CardTitle render={<h2>Workflow</h2>} />
           <CardDescription>
             States used by this team's issues. Categories are fixed; states
             inside them are configurable.

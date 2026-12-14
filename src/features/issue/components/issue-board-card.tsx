@@ -4,6 +4,7 @@ import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 
 import { GenericAvatar } from "@/components/generic-avatar";
+import { Button } from "@/components/shadcn-ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -103,8 +104,14 @@ export function IssueBoardCard({
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label={`Actions for ${issue.teamKey}-${issue.number}`}
-            className="mr-0.5 flex size-6 shrink-0 items-center justify-center rounded-xs opacity-0 transition-opacity outline-none group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Actions for ${issue.teamKey}-${issue.number}`}
+                className="mr-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+              />
+            }
           >
             <MoreHorizontal className="size-3.5" aria-hidden />
           </DropdownMenuTrigger>

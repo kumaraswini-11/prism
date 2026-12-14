@@ -40,6 +40,8 @@ async function writeAuditEventSafely(event: AuditEvent) {
 
 export const auth = betterAuth({
   appName: site.name,
+  baseURL: env.BETTER_AUTH_URL,
+  secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg" }),
 
   emailAndPassword: {

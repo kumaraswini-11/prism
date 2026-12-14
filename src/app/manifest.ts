@@ -9,8 +9,10 @@ export default function manifest(): MetadataRoute.Manifest {
     description: site.description,
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#F97066",
+    // The warm paper canvas and accessible brand coral, materialized as hex
+    // for the manifest format so installed-app chrome matches the product.
+    background_color: "#F8F7F3",
+    theme_color: "#C8423A",
     icons: [
       {
         src: "/icons/icon-192.png",

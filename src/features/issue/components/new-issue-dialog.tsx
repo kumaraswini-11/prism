@@ -63,8 +63,8 @@ export function NewIssueDialog({
   listenToShortcut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-  const [labels, setLabels] = useState<string[]>([]);
   const form = useForm<CreateIssueValues>({
     resolver: zodResolver(createIssueSchema),
     defaultValues: {
@@ -125,7 +125,6 @@ export function NewIssueDialog({
   async function onSubmit(values: CreateIssueValues) {
     const result = await createIssueAction(workspaceSlug, {
       ...values,
-      labelIds: labels,
       parentId: parentId ?? null,
     });
     if ("error" in result) {
@@ -133,8 +132,7 @@ export function NewIssueDialog({
       return;
     }
     form.reset();
-    setLabels([]);
-    setOpen(false);
+    closeDialog();
   }
 
   const teamItems = data.teams.map((team) => ({
@@ -149,8 +147,51 @@ export function NewIssueDialog({
     })),
   ];
 
+  const titleValue = form.watch("title");
+  const descriptionValue = form.watch("description");
+  const labelIdsValue = form.watch("labelIds");
+  const priorityValue = form.watch("priority");
+  const assigneeIdValue = form.watch("assigneeId");
+  const cycleIdValue = form.watch("cycleId");
+  const hasDraft =
+    (titleValue ?? "").trim().length > 0 ||
+    (descriptionValue ?? "").trim().length > 0 ||
+    (labelIdsValue ?? []).length > 0 ||
+    (priorityValue ?? 0) !== 0 ||
+    Boolean(assigneeIdValue) ||
+    Boolean(cycleIdValue);
+
+  function closeDialog() {
+    setConfirmingDiscard(false);
+    setOpen(false);
+  }
+
+  function requestClose() {
+    if (hasDraft) {
+      // Keep the confirmation inside the same dialog surface. Opening a
+      // second modal above an already focus-trapped modal can strand focus.
+      setConfirmingDiscard(true);
+    } else {
+      closeDialog();
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setConfirmingDiscard(false);
+          setOpen(true);
+        } else if (confirmingDiscard) {
+          // Escape/outside press while confirming backs out to the draft;
+          // discarding requires the explicit destructive button.
+          setConfirmingDiscard(false);
+        } else {
+          requestClose();
+        }
+      }}
+    >
       <DialogTrigger
         render={
           <Button
@@ -164,184 +205,246 @@ export function NewIssueDialog({
         }
       />
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{parentId ? "New sub-issue" : "New issue"}</DialogTitle>
-        </DialogHeader>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="flex flex-col gap-4"
-        >
-          <FormField
-            control={form.control}
-            name="title"
-            label="Issue title"
-            labelSrOnly
-          >
-            {(field) => (
-              <Input {...field} placeholder="Issue title" autoFocus />
-            )}
-          </FormField>
-          <Controller
-            name="description"
-            control={form.control}
-            render={({ field }) => (
-              <Textarea
-                {...field}
-                placeholder="Add a description…"
-                aria-label="Issue description"
-                rows={4}
-              />
-            )}
-          />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Controller
-              name="teamId"
-              control={form.control}
-              render={({ field }) => (
-                <Select
-                  items={teamItems}
-                  value={field.value}
-                  onValueChange={(value) => {
-                    field.onChange(value);
-                    form.setValue("cycleId", null);
-                  }}
-                  disabled={data.teams.length <= 1 || Boolean(parentId)}
-                >
-                  <SelectTrigger size="sm" className="w-36" aria-label="Team">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {data.teams.map((team) => (
-                      <SelectItem key={team.id} value={team.id}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {teamCycles.length > 0 ? (
+        {confirmingDiscard ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Discard this issue?</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              What you wrote has not been created yet — closing now loses it.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                autoFocus
+                onClick={() => setConfirmingDiscard(false)}
+              >
+                Keep editing
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  form.reset();
+                  closeDialog();
+                }}
+              >
+                Discard
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {parentId ? "New sub-issue" : "New issue"}
+              </DialogTitle>
+            </DialogHeader>
+            <form
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="flex flex-col gap-4"
+            >
+              <FormField
+                control={form.control}
+                name="title"
+                label="Issue title"
+                labelSrOnly
+              >
+                {(field) => (
+                  <Input {...field} placeholder="Issue title" autoFocus />
+                )}
+              </FormField>
               <Controller
-                name="cycleId"
+                name="description"
                 control={form.control}
                 render={({ field }) => (
-                  <Select
-                    items={[
-                      { value: "", label: "No cycle" },
-                      ...teamCycles.map((cycle) => ({
-                        value: cycle.id,
-                        label: cycle.label,
-                      })),
-                    ]}
-                    value={field.value ?? ""}
-                    onValueChange={(value) => field.onChange(value || null)}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-36"
-                      aria-label="Cycle"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">No cycle</SelectItem>
-                      {teamCycles.map((cycle) => (
-                        <SelectItem key={cycle.id} value={cycle.id}>
-                          {cycle.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Textarea
+                    {...field}
+                    placeholder="Add a description…"
+                    aria-label="Issue description"
+                    rows={4}
+                  />
                 )}
               />
-            ) : null}
-            <Controller
-              name="priority"
-              control={form.control}
-              render={({ field }) => (
-                <Select
-                  items={PRIORITY_OPTIONS}
-                  value={String(field.value ?? 0)}
-                  onValueChange={(value) => field.onChange(Number(value))}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-32"
-                    aria-label="Priority"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <PrioritySelectItems />
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            <Controller
-              name="assigneeId"
-              control={form.control}
-              render={({ field }) => (
-                <Select
-                  items={memberItems}
-                  value={field.value ?? ""}
-                  onValueChange={(value) => field.onChange(value || null)}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-36"
-                    aria-label="Assignee"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Unassigned</SelectItem>
-                    {data.members.map((member) => (
-                      <SelectItem key={member.userId} value={member.userId}>
-                        {member.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </div>
 
-          {availableLabels.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {availableLabels.map((label) => {
-                const active = labels.includes(label.id);
-                return (
-                  <LabelChip
-                    key={label.id}
-                    name={label.name}
-                    color={label.color}
-                    active={active}
-                    onClick={() =>
-                      setLabels((current) =>
-                        active
-                          ? current.filter((id) => id !== label.id)
-                          : [...current, label.id],
-                      )
-                    }
+              <div className="flex flex-wrap items-center gap-2">
+                <Controller
+                  name="teamId"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Select
+                      items={teamItems}
+                      value={field.value}
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        form.setValue("cycleId", null);
+                        // Workspace labels survive a team switch; labels owned
+                        // by the previous team do not. Filtering here keeps
+                        // hidden, now-unselectable ids out of the submit payload.
+                        const currentLabelIds =
+                          form.getValues("labelIds") ?? [];
+                        form.setValue(
+                          "labelIds",
+                          currentLabelIds.filter((labelId) =>
+                            data.labels.some(
+                              (label) =>
+                                label.id === labelId &&
+                                (label.teamId === null ||
+                                  label.teamId === value),
+                            ),
+                          ),
+                        );
+                      }}
+                      disabled={data.teams.length <= 1 || Boolean(parentId)}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-36"
+                        aria-label="Team"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {data.teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {teamCycles.length > 0 ? (
+                  <Controller
+                    name="cycleId"
+                    control={form.control}
+                    render={({ field }) => (
+                      <Select
+                        items={[
+                          { value: "", label: "No cycle" },
+                          ...teamCycles.map((cycle) => ({
+                            value: cycle.id,
+                            label: cycle.label,
+                          })),
+                        ]}
+                        value={field.value ?? ""}
+                        onValueChange={(value) => field.onChange(value || null)}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          className="w-36"
+                          aria-label="Cycle"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">No cycle</SelectItem>
+                          {teamCycles.map((cycle) => (
+                            <SelectItem key={cycle.id} value={cycle.id}>
+                              {cycle.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   />
-                );
-              })}
-            </div>
-          ) : null}
+                ) : null}
+                <Controller
+                  name="priority"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Select
+                      items={PRIORITY_OPTIONS}
+                      value={String(field.value ?? 0)}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-32"
+                        aria-label="Priority"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <PrioritySelectItems />
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <Controller
+                  name="assigneeId"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Select
+                      items={memberItems}
+                      value={field.value ?? ""}
+                      onValueChange={(value) => field.onChange(value || null)}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-36"
+                        aria-label="Assignee"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Unassigned</SelectItem>
+                        {data.members.map((member) => (
+                          <SelectItem key={member.userId} value={member.userId}>
+                            {member.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
 
-          {form.formState.errors.root ? (
-            <p role="alert" className="text-sm text-destructive">
-              {form.formState.errors.root.message}
-            </p>
-          ) : null}
+              {availableLabels.length > 0 ? (
+                <Controller
+                  name="labelIds"
+                  control={form.control}
+                  render={({ field }) => (
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableLabels.map((label) => {
+                        const current = field.value ?? [];
+                        const active = current.includes(label.id);
+                        return (
+                          <LabelChip
+                            key={label.id}
+                            name={label.name}
+                            color={label.color}
+                            active={active}
+                            onClick={() =>
+                              field.onChange(
+                                active
+                                  ? current.filter((id) => id !== label.id)
+                                  : [...current, label.id],
+                              )
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                />
+              ) : null}
 
-          <div className="flex justify-end gap-2">
-            <Button type="submit" disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? "Creating…" : "Create issue"}
-            </Button>
-          </div>
-        </form>
+              {form.formState.errors.root ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.root.message}
+                </p>
+              ) : null}
+
+              <div className="flex justify-end gap-2">
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? "Creating…" : "Create issue"}
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

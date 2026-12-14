@@ -47,9 +47,7 @@ export function ForgotPasswordForm() {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">
-            <h1>Check your inbox</h1>
-          </CardTitle>
+          <CardTitle render={<h1>Check your inbox</h1>} className="text-xl" />
           <CardDescription>
             If an account exists for {sentTo}, a reset link is on its way. It
             expires in one hour.
@@ -72,9 +70,7 @@ export function ForgotPasswordForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          <h1>Reset your password</h1>
-        </CardTitle>
+        <CardTitle render={<h1>Reset your password</h1>} className="text-xl" />
         <CardDescription>
           Enter your work email and we&apos;ll send you a reset link
         </CardDescription>

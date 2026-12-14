@@ -16,7 +16,13 @@ import {
   updateProject,
 } from "@/data/project-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
-import { createProjectSchema } from "@/features/project/schemas";
+import {
+  createProjectSchema,
+  projectDateSchema,
+  projectDescriptionSchema,
+  projectNameSchema,
+} from "@/features/project/schemas";
+import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
 
 // Thin by architecture rule: validate, authorize, delegate, refresh. All
 // logic — including the atomic audit event — lives in the DAL.
@@ -104,14 +110,12 @@ export async function unarchiveProjectAction(slug: string, projectId: string) {
 
 const updateProjectSchema = z.object({
   projectId: z.string().min(1),
-  name: z.string().min(1).optional(),
-  description: z.string().nullish(),
-  status: z
-    .enum(["backlog", "planned", "started", "paused", "completed", "canceled"])
-    .optional(),
-  leadId: z.string().nullish(),
-  startDate: z.string().nullish(),
-  targetDate: z.string().nullish(),
+  name: projectNameSchema.optional(),
+  description: projectDescriptionSchema.nullish(),
+  status: z.enum(PROJECT_STATUS_VALUES).optional(),
+  leadId: z.string().min(1).nullish(),
+  startDate: projectDateSchema.nullish(),
+  targetDate: projectDateSchema.nullish(),
 });
 
 export async function updateProjectAction(slug: string, values: unknown) {

@@ -7,10 +7,12 @@ import {
   deleteProjectUpdateAction,
 } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
 import { GenericAvatar } from "@/components/generic-avatar";
+import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import { formatTimestampDate } from "@/lib/date";
 import { PROJECT_HEALTH } from "@/lib/project-health";
+import { cn } from "@/lib/utils";
 
 // Project updates — the lead's running narrative with an honest health
 // marker. Newest first IS the pinning: no pin flags, no ordering columns.
@@ -61,28 +63,25 @@ export function ProjectUpdates({
     });
   }
 
-  function remove(id: string) {
-    startTransition(async () => {
-      await deleteProjectUpdateAction(workspaceSlug, id);
-    });
-  }
-
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-medium">Updates</h2>
       {canPost ? (
         <div className="space-y-2 rounded-md border p-3">
-          <div className="flex gap-1.5">
+          <fieldset className="flex gap-1.5">
+            <legend className="sr-only">Health</legend>
             {PROJECT_HEALTH.map((h) => (
               <button
                 key={h.value}
                 type="button"
+                aria-pressed={health === h.value}
                 onClick={() => setHealth(h.value)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   health === h.value
                     ? "border-foreground/30 bg-accent"
-                    : "text-muted-foreground hover:bg-accent/50"
-                }`}
+                    : "text-muted-foreground hover:bg-accent/50",
+                )}
               >
                 <span
                   className="size-2 rounded-full"
@@ -92,14 +91,19 @@ export function ProjectUpdates({
                 {h.label}
               </button>
             ))}
-          </div>
+          </fieldset>
           <Textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="How is the project going?"
             rows={2}
+            aria-label="Project update"
           />
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <div className="flex justify-end">
             <Button
               size="sm"
@@ -142,14 +146,10 @@ export function ProjectUpdates({
                       {marker?.label}
                     </span>
                     {update.authorId === currentUserId ? (
-                      <button
-                        type="button"
-                        onClick={() => remove(update.id)}
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                        aria-label="Delete update"
-                      >
-                        Delete
-                      </button>
+                      <UpdateDeleteControl
+                        workspaceSlug={workspaceSlug}
+                        updateId={update.id}
+                      />
                     ) : null}
                   </div>
                 </div>
@@ -162,5 +162,48 @@ export function ProjectUpdates({
         </ul>
       )}
     </section>
+  );
+}
+
+// Per-update delete control: two-step inline confirmation with its own
+// pending and error state, matching the comment-delete pattern.
+function UpdateDeleteControl({
+  workspaceSlug,
+  updateId,
+}: {
+  workspaceSlug: string;
+  updateId: string;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      {error ? (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      ) : null}
+      <InlineDeleteConfirmation
+        size="xs"
+        confirming={confirming}
+        onConfirmingChange={setConfirming}
+        isPending={isPending}
+        onConfirm={() => {
+          setError(null);
+          startTransition(async () => {
+            const result = await deleteProjectUpdateAction(
+              workspaceSlug,
+              updateId,
+            );
+            if ("error" in result) {
+              setError(result.error);
+              setConfirming(false);
+            }
+          });
+        }}
+      />
+    </span>
   );
 }

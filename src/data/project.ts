@@ -14,6 +14,7 @@ import {
 import { cache } from "react";
 
 import { auditEventInsert } from "@/data/audit";
+import { assertUserIsWorkspaceMember } from "@/data/membership";
 import { db } from "@/db";
 import {
   issue,
@@ -279,6 +280,11 @@ export async function createProject({
   targetDate?: string | null;
 }) {
   const id = crypto.randomUUID();
+  await assertUserIsWorkspaceMember(
+    organizationId,
+    leadId,
+    "The project lead is not a member of this workspace.",
+  );
   await db.batch([
     db.insert(project).values({
       id,

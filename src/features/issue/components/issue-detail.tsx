@@ -119,7 +119,8 @@ export function IssueDetail({
   const [title, setTitle] = useState(issue.title);
   const [description, setDescription] = useState(issue.description ?? "");
   const [dueDateInput, setDueDateInput] = useState(issue.dueDate ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const [textError, setTextError] = useState<string | null>(null);
+  const [railError, setRailError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -130,44 +131,64 @@ export function IssueDetail({
   const descriptionDirty = description !== (issue.description ?? "");
   const dirty = titleDirty || descriptionDirty;
 
+  // Warn before unload while explicit-save text is dirty — the draft is the
+  // user's unrecoverable work. In-app SPA navigation has no framework hook;
+  // this covers refresh, close, and external navigation.
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    function warnBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [dirty]);
+
   function update(fields: Record<string, unknown>) {
-    setError(null);
+    setRailError(null);
     startTransition(async () => {
       const result = await updateIssueAction(workspaceSlug, {
         issueId: issue.id,
         ...fields,
       });
       if ("error" in result) {
-        setError(result.error);
+        setRailError(result.error);
       }
     });
   }
 
-  async function saveText() {
-    setError(null);
-    const fields: Record<string, unknown> = {};
-    if (titleDirty) {
-      fields.title = title;
-    }
-    if (descriptionDirty) {
-      fields.description = description;
-    }
-    const result = await updateIssueAction(workspaceSlug, {
-      issueId: issue.id,
-      ...fields,
+  function saveText() {
+    setTextError(null);
+    startTransition(async () => {
+      const fields: Record<string, unknown> = {};
+      if (titleDirty) {
+        fields.title = title;
+      }
+      if (descriptionDirty) {
+        fields.description = description;
+      }
+      const result = await updateIssueAction(workspaceSlug, {
+        issueId: issue.id,
+        ...fields,
+      });
+      if ("error" in result) {
+        setTextError(result.error);
+      }
     });
-    if ("error" in result) {
-      setError(result.error);
-    }
   }
 
-  async function confirmDelete() {
-    const result = await deleteIssueAction(workspaceSlug, issue.id);
-    if ("error" in result) {
-      setError(result.error);
-      return;
-    }
-    router.push(`/${workspaceSlug}` as import("next").Route);
+  function confirmDelete() {
+    setRailError(null);
+    startTransition(async () => {
+      const result = await deleteIssueAction(workspaceSlug, issue.id);
+      if ("error" in result) {
+        setRailError(result.error);
+        setConfirmOpen(false);
+        return;
+      }
+      router.push(`/${workspaceSlug}` as import("next").Route);
+    });
   }
 
   const stateItems = states.map((s) => ({ value: s.id, label: s.name }));
@@ -225,14 +246,19 @@ export function IssueDetail({
           ) : null}
         </div>
 
-        {error ? (
+        {textError ? (
           <p role="alert" className="text-sm text-destructive">
-            {error}
+            {textError}
           </p>
         ) : null}
       </div>
 
       <aside className="w-full shrink-0 space-y-3 rounded-md border p-3 lg:w-64">
+        {railError ? (
+          <p role="alert" className="text-xs text-destructive">
+            {railError}
+          </p>
+        ) : null}
         <PropertyRow label="State">
           <Select
             items={stateItems}
@@ -452,12 +478,17 @@ export function IssueDetail({
                 <DialogFooter>
                   <Button
                     variant="outline"
+                    disabled={isPending}
                     onClick={() => setConfirmOpen(false)}
                   >
                     Cancel
                   </Button>
-                  <Button variant="destructive" onClick={confirmDelete}>
-                    Delete permanently
+                  <Button
+                    variant="destructive"
+                    disabled={isPending}
+                    onClick={confirmDelete}
+                  >
+                    {isPending ? "Deleting…" : "Delete permanently"}
                   </Button>
                 </DialogFooter>
               </DialogContent>

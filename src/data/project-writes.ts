@@ -4,8 +4,10 @@ import { and, eq } from "drizzle-orm";
 
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
+import { assertUserIsWorkspaceMember } from "@/data/membership";
 import { db } from "@/db";
 import { issue, project, projectUpdate } from "@/db/schema";
+import type { ProjectStatus } from "@/lib/project-status";
 
 // The write half of projects — mutations, invariants, detach semantics.
 // Reads live in ./project.ts; the split mirrors issue/issue-writes and
@@ -37,13 +39,7 @@ export type UpdateProjectInput = {
   actorId: string;
   name?: string;
   description?: string | null;
-  status?:
-    | "backlog"
-    | "planned"
-    | "started"
-    | "paused"
-    | "completed"
-    | "canceled";
+  status?: ProjectStatus;
   leadId?: string | null;
   startDate?: string | null;
   targetDate?: string | null;
@@ -62,6 +58,11 @@ export async function updateProject(input: UpdateProjectInput) {
   if (input.name !== undefined && !input.name.trim()) {
     throw new DomainValidationError("A project needs a name.");
   }
+  await assertUserIsWorkspaceMember(
+    input.organizationId,
+    input.leadId,
+    "The project lead is not a member of this workspace.",
+  );
   const startDate =
     input.startDate !== undefined ? input.startDate : existing.startDate;
   const targetDate =

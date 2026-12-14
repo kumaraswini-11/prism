@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Otp6Input } from "@/components/otp-input";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
@@ -15,11 +16,6 @@ import {
 } from "@/components/shadcn-ui/card";
 import { Checkbox } from "@/components/shadcn-ui/checkbox";
 import { Input } from "@/components/shadcn-ui/input";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/shadcn-ui/input-otp";
 import { Label } from "@/components/shadcn-ui/label";
 import { consumeTwoFactorCallbackPath } from "@/lib/auth-callback";
 import { twoFactor } from "@/lib/auth-client";
@@ -66,9 +62,10 @@ export function TwoFactorForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          <h1>Two-factor authentication</h1>
-        </CardTitle>
+        <CardTitle
+          render={<h1>Two-factor authentication</h1>}
+          className="text-xl"
+        />
         <CardDescription>
           {mode === "totp"
             ? "Enter the six-digit code from your authenticator app."
@@ -86,24 +83,7 @@ export function TwoFactorForm() {
         >
           {mode === "totp" ? (
             <div className="flex justify-center">
-              <InputOTP
-                maxLength={6}
-                value={code}
-                onChange={setCode}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-label="Authenticator code"
-              >
-                <InputOTPGroup>
-                  {[0, 1, 2, 3, 4, 5].map((index) => (
-                    <InputOTPSlot
-                      key={`signin-totp-${index}`}
-                      index={index}
-                      className="size-10"
-                    />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
+              <Otp6Input value={code} onChange={setCode} />
             </div>
           ) : (
             <div className="flex flex-col gap-2">

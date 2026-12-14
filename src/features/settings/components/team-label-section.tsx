@@ -47,9 +47,7 @@ export function TeamLabelSection({
     <Card>
       <CardHeader>
         <div>
-          <CardTitle role="heading" aria-level={2}>
-            Labels
-          </CardTitle>
+          <CardTitle render={<h2>Labels</h2>} />
           <CardDescription>
             Team labels apply only to this team's issues. Workspace labels are
             shared and remain managed in workspace settings.

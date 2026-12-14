@@ -13,6 +13,7 @@ export function InlineDeleteConfirmation({
   isPending,
   label = "Delete",
   confirmLabel = "Confirm delete",
+  size = "sm",
 }: {
   confirming: boolean;
   onConfirmingChange: (confirming: boolean) => void;
@@ -20,13 +21,14 @@ export function InlineDeleteConfirmation({
   isPending: boolean;
   label?: string;
   confirmLabel?: string;
+  size?: "xs" | "sm";
 }) {
   if (!confirming) {
     return (
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size={size}
         className="text-destructive"
         disabled={isPending}
         onClick={() => onConfirmingChange(true)}
@@ -40,7 +42,7 @@ export function InlineDeleteConfirmation({
       <Button
         type="button"
         variant="destructive"
-        size="sm"
+        size={size}
         disabled={isPending}
         onClick={onConfirm}
       >
@@ -49,7 +51,7 @@ export function InlineDeleteConfirmation({
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size={size}
         disabled={isPending}
         onClick={() => onConfirmingChange(false)}
       >

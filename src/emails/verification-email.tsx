@@ -1,6 +1,6 @@
 import { Button, Section, Text } from "react-email";
 
-import { EmailLayout } from "./components/email-layout";
+import { EmailLayout, emailColors } from "./components/email-layout";
 
 export function VerificationEmail({ url }: { url: string }) {
   return (
@@ -8,7 +8,7 @@ export function VerificationEmail({ url }: { url: string }) {
       <Section>
         <Text
           style={{
-            color: "#18181b",
+            color: emailColors.text,
             fontSize: 20,
             fontWeight: 600,
             margin: "0 0 8px",
@@ -18,7 +18,7 @@ export function VerificationEmail({ url }: { url: string }) {
         </Text>
         <Text
           style={{
-            color: "#71717a",
+            color: emailColors.muted,
             fontSize: 14,
             lineHeight: "22px",
             margin: "0 0 24px",
@@ -30,7 +30,7 @@ export function VerificationEmail({ url }: { url: string }) {
         <Button
           href={url}
           style={{
-            backgroundColor: "#2563eb",
+            backgroundColor: emailColors.primary,
             borderRadius: 8,
             color: "#ffffff",
             display: "inline-block",
@@ -44,7 +44,7 @@ export function VerificationEmail({ url }: { url: string }) {
         </Button>
         <Text
           style={{
-            color: "#71717a",
+            color: emailColors.muted,
             fontSize: 12,
             lineHeight: "18px",
             margin: "24px 0 0",

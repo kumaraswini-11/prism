@@ -6,13 +6,13 @@ import { generateKeyBetween } from "fractional-indexing";
 
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
+import { assertUserIsWorkspaceMember } from "@/data/membership";
 import { db } from "@/db";
 import {
   cycle,
   issue,
   issueLabel,
   label,
-  member,
   project,
   teamSettings,
   user,
@@ -32,24 +32,11 @@ async function assertAssigneeIsMember(
   organizationId: string,
   assigneeId: string | null | undefined,
 ) {
-  if (!assigneeId) {
-    return;
-  }
-  const rows = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(
-      and(
-        eq(member.organizationId, organizationId),
-        eq(member.userId, assigneeId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0]) {
-    throw new DomainValidationError(
-      "The assignee is not a member of this workspace.",
-    );
-  }
+  await assertUserIsWorkspaceMember(
+    organizationId,
+    assigneeId,
+    "The assignee is not a member of this workspace.",
+  );
 }
 
 // A label applied to an issue is a workspace label or belongs to the

@@ -24,6 +24,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/shadcn-ui/dropdown-menu";
@@ -95,12 +97,14 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     name: string;
     icon: ReactNode;
     values: Value[];
+    multi: boolean;
     isSelected: (id: string) => boolean;
     onToggle: (id: string) => void;
     selectedNames: string[];
   }[] = [
     {
       key: "state",
+      multi: true,
       name: "State",
       icon: <CircleDashed className="size-3.5" aria-hidden />,
       values: data.states.map((state) => ({
@@ -116,6 +120,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     },
     {
       key: "assignee",
+      multi: true,
       name: "Assignee",
       icon: <CircleUser className="size-3.5" aria-hidden />,
       values: data.members.map((member) => ({
@@ -138,6 +143,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     },
     {
       key: "label",
+      multi: true,
       name: "Label",
       icon: <Tag className="size-3.5" aria-hidden />,
       values: data.labels.map((label) => ({
@@ -158,6 +164,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     },
     {
       key: "priority",
+      multi: true,
       name: "Priority",
       icon: <Flag className="size-3.5" aria-hidden />,
       values: PRIORITIES.map((priority) => ({
@@ -179,6 +186,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     },
     {
       key: "project",
+      multi: false,
       name: "Project",
       icon: <Folder className="size-3.5" aria-hidden />,
       values: data.projects.map((project) => ({
@@ -194,6 +202,7 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
     },
     {
       key: "cycle",
+      multi: false,
       name: "Cycle",
       icon: <Repeat className="size-3.5" aria-hidden />,
       values: data.cycles.map((cycle) => ({
@@ -240,12 +249,18 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
         }}
       >
         <DropdownMenuTrigger
-          className={cn(
-            "flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-            active.length > 0
-              ? "border-primary/50 text-foreground"
-              : "text-muted-foreground",
-          )}
+          render={
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "text-xs font-normal",
+                active.length > 0
+                  ? "border-primary/50 text-foreground"
+                  : "text-muted-foreground",
+              )}
+            />
+          }
         >
           <ListFilter className="size-3" aria-hidden />
           Filter
@@ -267,26 +282,49 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
                     No {activeDimension.name.toLowerCase()}s yet
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
-              ) : (
+              ) : activeDimension.multi ? (
                 activeDimension.values.map((value) => (
                   <DropdownMenuCheckboxItem
                     key={value.id}
                     checked={activeDimension.isSelected(value.id)}
                     onCheckedChange={() => activeDimension.onToggle(value.id)}
                   >
-                    <span className="flex items-center gap-2">
-                      {value.marker}
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{value.name}</span>
-                        {value.secondary ? (
-                          <span className="truncate text-xs text-muted-foreground">
-                            {value.secondary}
-                          </span>
-                        ) : null}
-                      </span>
-                    </span>
+                    <FilterValueRow value={value} />
                   </DropdownMenuCheckboxItem>
                 ))
+              ) : (
+                // Single-select dimensions wear radio semantics — the
+                // checkbox costume promises accumulation these dimensions
+                // never deliver. The explicit "Any" row is the deselect
+                // path, because re-clicking a radio never clears it.
+                <DropdownMenuRadioGroup
+                  value={
+                    activeDimension.values.find((value) =>
+                      activeDimension.isSelected(value.id),
+                    )?.id ?? ""
+                  }
+                  onValueChange={(value) => {
+                    if (value === "") {
+                      const current = activeDimension.values.find((v) =>
+                        activeDimension.isSelected(v.id),
+                      );
+                      if (current) {
+                        activeDimension.onToggle(current.id);
+                      }
+                    } else if (!activeDimension.isSelected(value)) {
+                      activeDimension.onToggle(value);
+                    }
+                  }}
+                >
+                  <DropdownMenuRadioItem value="">
+                    Any {activeDimension.name.toLowerCase()}
+                  </DropdownMenuRadioItem>
+                  {activeDimension.values.map((value) => (
+                    <DropdownMenuRadioItem key={value.id} value={value.id}>
+                      <FilterValueRow value={value} />
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
               )}
             </>
           ) : (
@@ -337,12 +375,8 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
           </button>
           <button
             aria-label={`Remove ${dim.name} filter`}
-            className="rounded-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() =>
-              dim.key === "project"
-                ? void setFilters({ project: null })
-                : void setFilters({ [dim.key]: null })
-            }
+            className="-mr-1 flex min-h-6 min-w-6 items-center justify-center self-stretch rounded-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => void setFilters({ [dim.key]: null })}
             type="button"
           >
             <X className="size-3" aria-hidden />
@@ -361,5 +395,23 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+// The value row shared by checkbox and radio renderings — marker plus name
+// plus optional secondary line.
+function FilterValueRow({ value }: { value: Value }) {
+  return (
+    <span className="flex items-center gap-2">
+      {value.marker}
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{value.name}</span>
+        {value.secondary ? (
+          <span className="truncate text-xs text-muted-foreground">
+            {value.secondary}
+          </span>
+        ) : null}
+      </span>
+    </span>
   );
 }

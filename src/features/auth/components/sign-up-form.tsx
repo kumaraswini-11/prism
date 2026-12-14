@@ -53,13 +53,16 @@ export function SignUpForm({ callbackPath }: { callbackPath: string }) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          <h1>
-            {acceptingInvitation
-              ? "Create your account"
-              : "Create your workspace"}
-          </h1>
-        </CardTitle>
+        <CardTitle
+          render={
+            <h1>
+              {acceptingInvitation
+                ? "Create your account"
+                : "Create your workspace"}
+            </h1>
+          }
+          className="text-xl"
+        />
         <CardDescription>
           {acceptingInvitation
             ? "Sign up to accept your workspace invitation"

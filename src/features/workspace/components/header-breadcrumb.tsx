@@ -13,6 +13,19 @@ import {
   BreadcrumbSeparator,
 } from "@/components/shadcn-ui/breadcrumb";
 
+const UUID_SEGMENT =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// `/teams` and `/issues` are grouping segments, not pages — their first
+// useful routes are `/teams/[teamKey]` and `/issues/[issueKey]`. Every other
+// accumulated breadcrumb path is a real workspace route today.
+function isNavigableCrumb(pathSegments: string[]) {
+  return !(
+    pathSegments.length === 1 &&
+    (pathSegments[0] === "teams" || pathSegments[0] === "issues")
+  );
+}
+
 // The header's context zone. The trail is derived from the URL — the single
 // source of navigation truth — so it stays correct automatically as deeper
 // routes (team → project → issue) land in later phases. Depth-2 today,
@@ -25,19 +38,23 @@ export function HeaderBreadcrumb({
   workspaceSlug: string;
 }) {
   const pathname = usePathname();
-  // Opaque id segments (uuids) carry no information a human can use — the
-  // entity's own page heading is the name, so the crumb simply omits them
-  // rather than rendering machine noise like "D90f7f02 Ae4b …".
-  const segments = pathname
-    .split("/")
-    .filter(Boolean)
-    .slice(1)
-    .filter(
-      (segment) =>
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          segment,
-        ),
-    );
+  // Crumbs accumulate real ancestor paths so every non-terminal crumb is a
+  // working link — a breadcrumb that cannot navigate is decoration wearing
+  // navigation's costume. Opaque id segments (uuids) carry no information a
+  // human can use — the entity's own page heading is the name, so the crumb
+  // omits them rather than rendering machine noise like "D90f7f02 Ae4b …" —
+  // but they still contribute to the accumulated path of their descendants.
+  const crumbs: { label: string; href: string }[] = [];
+  const pathSegments: string[] = [];
+  let acc = `/${workspaceSlug}`;
+  for (const segment of pathname.split("/").filter(Boolean).slice(1)) {
+    pathSegments.push(segment);
+    acc += `/${segment}`;
+    if (UUID_SEGMENT.test(segment) || !isNavigableCrumb(pathSegments)) {
+      continue;
+    }
+    crumbs.push({ label: humanize(segment), href: acc });
+  }
 
   function humanize(segment: string) {
     // Issue identifiers (BVI-123) are not slugs — the hyphen is the
@@ -56,7 +73,7 @@ export function HeaderBreadcrumb({
     <Breadcrumb className="min-w-0">
       <BreadcrumbList>
         <BreadcrumbItem className="min-w-0">
-          {segments.length === 0 ? (
+          {crumbs.length === 0 ? (
             <BreadcrumbPage className="truncate font-medium">
               {workspaceName}
             </BreadcrumbPage>
@@ -71,20 +88,28 @@ export function HeaderBreadcrumb({
             </BreadcrumbLink>
           )}
         </BreadcrumbItem>
-        {segments.map((segment, index) => {
-          const isLast = index === segments.length - 1;
+        {crumbs.map((crumb) => {
+          // A crumb is the current page only when its path IS the URL —
+          // omitted trailing segments (uuids) mean the last visible crumb
+          // is an ancestor on detail pages, and aria-current must not lie.
+          const isCurrentPage = crumb.href === pathname;
           return (
-            <Fragment key={segment}>
+            // Keyed by accumulated href — unique per ancestor path even
+            // when sibling segments share a name.
+            <Fragment key={crumb.href}>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                {isLast ? (
+                {isCurrentPage ? (
                   <BreadcrumbPage className="truncate font-medium">
-                    {humanize(segment)}
+                    {crumb.label}
                   </BreadcrumbPage>
                 ) : (
-                  <span className="truncate text-muted-foreground">
-                    {humanize(segment)}
-                  </span>
+                  <BreadcrumbLink
+                    render={<Link href={crumb.href as import("next").Route} />}
+                    className="truncate"
+                  >
+                    {crumb.label}
+                  </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
             </Fragment>

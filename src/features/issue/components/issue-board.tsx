@@ -1,7 +1,7 @@
 "use client";
 
 import { generateKeyBetween } from "fractional-indexing";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { reorderIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
 import { Kanban, type KanbanMoveEvent } from "@/components/kanban/kanban";
@@ -47,8 +47,15 @@ export function IssueBoard({
 }) {
   const [items, setItems] = useState(() => sortByOrder(issues));
   // Server refreshes replace the prop — optimistic order must yield to
-  // confirmed truth, never fight it.
-  useEffect(() => setItems(sortByOrder(issues)), [issues]);
+  // confirmed truth, never fight it. Render-phase adjustment (the React
+  // docs pattern for prop-derived state), not an effect: the re-render
+  // happens before anything paints, so there is no stale-frame flash and
+  // no double commit.
+  const [prevIssues, setPrevIssues] = useState(issues);
+  if (issues !== prevIssues) {
+    setPrevIssues(issues);
+    setItems(sortByOrder(issues));
+  }
 
   const itemsRef = useRef(items);
   itemsRef.current = items;

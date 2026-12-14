@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Badge } from "@/components/shadcn-ui/badge";
+import { Progress } from "@/components/shadcn-ui/progress";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
 import { getProjectIssues } from "@/data/issue";
@@ -53,9 +55,9 @@ async function ProjectContent({
           <div className="flex items-center gap-2">
             <h1 className="text-base font-semibold">{project.name}</h1>
             {project.archivedAt ? (
-              <span className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+              <Badge variant="outline" className="text-muted-foreground">
                 Archived
-              </span>
+              </Badge>
             ) : null}
           </div>
           <div className="flex items-center gap-2">
@@ -97,22 +99,11 @@ async function ProjectContent({
       </header>
       {progress.percent !== null ? (
         <div className="flex items-center gap-3">
-          <div
-            className="h-1.5 w-40 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuenow={progress.percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
+          <Progress
+            value={progress.percent}
             aria-label={`${progress.done} of ${progress.total} issues done`}
-          >
-            <div
-              className="h-full rounded-full transition-all"
-              style={{
-                width: `${progress.percent}%`,
-                backgroundColor: "#10b981",
-              }}
-            />
-          </div>
+            className="w-40"
+          />
           <span className="text-xs text-muted-foreground">
             {progress.done} of {progress.total} done · {progress.percent}%
           </span>

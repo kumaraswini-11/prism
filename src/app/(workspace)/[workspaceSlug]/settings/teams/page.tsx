@@ -3,7 +3,15 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Badge } from "@/components/shadcn-ui/badge";
 import { Button } from "@/components/shadcn-ui/button";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/shadcn-ui/item";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceTeamSettings } from "@/data/team";
 import {
@@ -55,38 +63,46 @@ async function TeamsSettings({
           </p>
         </div>
       ) : (
-        <ul className="overflow-hidden rounded-lg border">
+        // The row IS the link — Item's render prop composes the anchor so
+        // the whole surface is one tab stop with the primitive's focus
+        // chrome. The ul/li wrapper preserves real list semantics around
+        // that anchor instead of putting an interactive element in list's place.
+        <ul className="flex w-full flex-col gap-2.5">
           {teams.map((team) => {
             const href = `/${slug}/settings/teams/${team.key}` as Route;
             return (
-              <li key={team.id} className="border-b last:border-b-0">
-                <Link
-                  href={href}
-                  className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium">{team.name}</span>
-                      {team.archivedAt ? (
-                        <span className="rounded-full border px-1.5 py-0.5 text-xs text-muted-foreground">
-                          Archived
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-0.5 text-sm text-muted-foreground">
+              <li key={team.id}>
+                <Item size="sm" render={<Link href={href} />}>
+                  <ItemContent>
+                    <ItemTitle className="truncate">
+                      <span className="flex items-center gap-2">
+                        {team.name}
+                        {team.archivedAt ? (
+                          <Badge
+                            variant="outline"
+                            className="text-muted-foreground"
+                          >
+                            Archived
+                          </Badge>
+                        ) : null}
+                      </span>
+                    </ItemTitle>
+                    <ItemDescription className="truncate">
                       {team.key}-123 identifiers
-                    </p>
-                  </div>
-                  <div className="hidden shrink-0 grid-cols-3 gap-6 text-right text-sm text-muted-foreground sm:grid">
-                    <span>{team.memberCount} members</span>
-                    <span>{team.issueCount} issues</span>
-                    <span>{team.archivedAt ? "Archived" : "Active"}</span>
-                  </div>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
-                </Link>
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <div className="hidden shrink-0 grid-cols-3 gap-6 text-right text-sm text-muted-foreground sm:grid">
+                      <span>{team.memberCount} members</span>
+                      <span>{team.issueCount} issues</span>
+                      <span>{team.archivedAt ? "Archived" : "Active"}</span>
+                    </div>
+                    <ChevronRight
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden
+                    />
+                  </ItemActions>
+                </Item>
               </li>
             );
           })}

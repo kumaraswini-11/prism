@@ -61,6 +61,13 @@ export function CommandPalette({
   const [isPending, startTransition] = useTransition();
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
+  // ⌘ vs Ctrl is platform truth the server cannot know — resolve after
+  // hydration rather than guess and mismatch. Defaulting to the mac glyph
+  // would be wrong for the majority; neutral until mounted.
+  const [isMac, setIsMac] = useState(false);
+  useEffect(() => {
+    setIsMac(/mac/i.test(navigator.userAgent));
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -115,6 +122,9 @@ export function CommandPalette({
 
   return (
     <>
+      {/* Two triggers, one surface: the input-styled affordance on desktop
+          (where the chord hint matters), a bare icon button below md —
+          touch users get the same search instead of no search at all. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -122,7 +132,15 @@ export function CommandPalette({
       >
         <Search className="size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">Search or jump to…</span>
-        <Kbd className="ml-auto">⌘K</Kbd>
+        <Kbd className="ml-auto">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
+      </button>
+      <button
+        type="button"
+        aria-label="Search or jump to"
+        onClick={() => setOpen(true)}
+        className="flex size-8 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground md:hidden"
+      >
+        <Search className="size-4" aria-hidden />
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
         <Command>

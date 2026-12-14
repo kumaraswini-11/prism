@@ -7,6 +7,7 @@ import {
   removeTeamMemberAction,
 } from "@/app/(workspace)/[workspaceSlug]/settings/teams/actions";
 import { GenericAvatar } from "@/components/generic-avatar";
+import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Item,
@@ -56,6 +57,7 @@ export function TeamMembershipManager({
   canRemove: boolean;
 }) {
   const { error, isPending, run } = useSettingsAction();
+  const [confirmingUserId, setConfirmingUserId] = useState<string | null>(null);
   const memberIds = new Set(members.map((member) => member.userId));
   const available = workspaceMembers.filter(
     (member) => !memberIds.has(member.userId),
@@ -123,12 +125,15 @@ export function TeamMembershipManager({
               </ItemContent>
               {canRemove ? (
                 <ItemActions>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={isPending}
-                    onClick={() =>
+                  <InlineDeleteConfirmation
+                    confirming={confirmingUserId === member.userId}
+                    onConfirmingChange={(confirming) =>
+                      setConfirmingUserId(confirming ? member.userId : null)
+                    }
+                    isPending={isPending}
+                    label="Remove"
+                    confirmLabel="Confirm remove"
+                    onConfirm={() =>
                       run(() =>
                         removeTeamMemberAction(slug, {
                           teamId,
@@ -136,9 +141,7 @@ export function TeamMembershipManager({
                         }),
                       )
                     }
-                  >
-                    Remove
-                  </Button>
+                  />
                 </ItemActions>
               ) : null}
             </Item>

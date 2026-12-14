@@ -82,7 +82,7 @@ export function NewCycleDialog({
             </FormField>
           </div>
           {form.formState.errors.root ? (
-            <p className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {form.formState.errors.root.message}
             </p>
           ) : null}

@@ -10,6 +10,7 @@ import {
   saveLabelAction,
 } from "@/app/(workspace)/[workspaceSlug]/settings/labels/actions";
 import { FormField } from "@/components/form-field";
+import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -29,7 +30,6 @@ import {
   ItemTitle,
 } from "@/components/shadcn-ui/item";
 import { LabelBadge } from "@/features/label/components/label-badge";
-import { InlineDeleteConfirmation } from "@/features/settings/components/inline-delete-confirmation";
 import { useSettingsAction } from "@/features/settings/components/use-settings-action";
 import { labelSchema } from "@/features/settings/schemas";
 import { actionSubmit } from "@/lib/action-submit";

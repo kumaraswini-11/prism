@@ -12,13 +12,17 @@ import {
 // Shared shell for every transactional email — branding, widths, and base
 // typography live here exactly once. Email clients require inline styles,
 // so the design tokens are materialized as constants rather than CSS vars.
-const colors = {
-  background: "#f4f4f5",
+// The product's palette, materialized: warm paper canvas, deep slate ink,
+// and the warm salmon brand — the hex equivalents of the globals.css oklch
+// tokens, because email clients require inline styles.
+export const emailColors = {
+  background: "#F8F7F3",
   card: "#ffffff",
-  text: "#18181b",
-  muted: "#71717a",
-  border: "#e4e4e7",
-  primary: "#2563eb",
+  text: "#23262F",
+  muted: "#5C6270",
+  subtle: "#8A8F9C",
+  border: "#E4E1DA",
+  primary: "#C8423A",
 } as const;
 
 export function EmailLayout({
@@ -34,7 +38,7 @@ export function EmailLayout({
       <Preview>{preview}</Preview>
       <Body
         style={{
-          backgroundColor: colors.background,
+          backgroundColor: emailColors.background,
           margin: 0,
           padding: "32px 16px",
           fontFamily: "Arial, Helvetica, sans-serif",
@@ -42,8 +46,8 @@ export function EmailLayout({
       >
         <Container
           style={{
-            backgroundColor: colors.card,
-            border: `1px solid ${colors.border}`,
+            backgroundColor: emailColors.card,
+            border: `1px solid ${emailColors.border}`,
             borderRadius: 12,
             margin: "0 auto",
             maxWidth: 480,
@@ -53,26 +57,26 @@ export function EmailLayout({
           <Section style={{ marginBottom: 24 }}>
             <Text
               style={{
-                color: colors.text,
+                color: emailColors.text,
                 fontSize: 18,
                 fontWeight: 700,
                 margin: 0,
               }}
             >
-              ▲ Prism
+              Prism
             </Text>
           </Section>
           {children}
           <Section
             style={{
-              borderTop: `1px solid ${colors.border}`,
+              borderTop: `1px solid ${emailColors.border}`,
               marginTop: 32,
               paddingTop: 16,
             }}
           >
             <Text
               style={{
-                color: colors.muted,
+                color: emailColors.muted,
                 fontSize: 12,
                 lineHeight: "18px",
                 margin: 0,

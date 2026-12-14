@@ -9,19 +9,14 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 
+import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
+
 import { organization, user } from "./auth";
 
 // Linear-style status lifecycle. Paused covers "started but shelved";
 // archived is separate and orthogonal — an archive hides the project from
 // navigation without rewriting its lifecycle.
-export const projectStatus = pgEnum("project_status", [
-  "backlog",
-  "planned",
-  "started",
-  "paused",
-  "completed",
-  "canceled",
-]);
+export const projectStatus = pgEnum("project_status", PROJECT_STATUS_VALUES);
 
 // Workspace-scoped in v1: a project's teams are derived from its issues, so
 // there is no join table and no invariant to enforce. Projects group issues;

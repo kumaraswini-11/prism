@@ -48,9 +48,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">
-            <h1>Invalid reset link</h1>
-          </CardTitle>
+          <CardTitle render={<h1>Invalid reset link</h1>} className="text-xl" />
           <CardDescription>
             This link is missing its token. Request a fresh reset link to
             continue.
@@ -72,9 +70,7 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
     return (
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">
-            <h1>Password updated</h1>
-          </CardTitle>
+          <CardTitle render={<h1>Password updated</h1>} className="text-xl" />
           <CardDescription>
             Your password has been reset. Sign in with your new password to
             continue.
@@ -95,9 +91,10 @@ export function ResetPasswordForm({ token }: { token: string | undefined }) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          <h1>Choose a new password</h1>
-        </CardTitle>
+        <CardTitle
+          render={<h1>Choose a new password</h1>}
+          className="text-xl"
+        />
         <CardDescription>Must be at least 8 characters.</CardDescription>
       </CardHeader>
       <CardContent>

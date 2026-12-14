@@ -15,15 +15,22 @@ export {
 export function PriorityIcon({
   priority,
   className,
+  decorative = false,
 }: {
   priority: number;
   className?: string;
+  // Decorative when adjacent text already names the priority (select items,
+  // labeled rows) — otherwise the glyph is the only carrier and must expose
+  // its name to AT: role="img" is what makes aria-label on an svg reliable.
+  decorative?: boolean;
 }) {
   const definition = priorityDefinition(priority);
   const Icon = definition.icon;
   return (
     <Icon
-      aria-label={definition.label}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : definition.label}
+      aria-hidden={decorative || undefined}
       className={cn(
         "size-3.5 shrink-0",
         priority === 0 && "text-muted-foreground",
@@ -42,7 +49,7 @@ export function PrioritySelectItems() {
   return PRIORITIES.map((entry) => (
     <SelectItem key={entry.value} value={String(entry.value)}>
       <span className="flex items-center gap-2">
-        <PriorityIcon priority={entry.value} />
+        <PriorityIcon priority={entry.value} decorative />
         {entry.label}
       </span>
     </SelectItem>

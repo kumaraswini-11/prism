@@ -66,9 +66,7 @@ async function LabelsSettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Shared labels
-          </CardTitle>
+          <CardTitle render={<h2>Shared labels</h2>} />
           <CardDescription>
             Names are unique case-insensitively within the workspace scope.
             Deleting a label detaches it from issues without deleting the

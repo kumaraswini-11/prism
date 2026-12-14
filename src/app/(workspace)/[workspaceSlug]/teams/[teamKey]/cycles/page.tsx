@@ -12,7 +12,10 @@ import {
   isCycleOverdue,
 } from "@/data/cycle";
 import { getTeamByKey } from "@/data/team";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import {
+  hasWorkspacePermission,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import {
   CycleList,
   type CycleRow,
@@ -30,9 +33,10 @@ async function TeamCyclesContent({
   if (!team) {
     notFound();
   }
-  const [cycles, progress] = await Promise.all([
+  const [cycles, progress, canManage] = await Promise.all([
     getTeamCycles(workspace.id, team.id),
     getTeamCycleProgress(workspace.id, team.id),
+    hasWorkspacePermission(workspace.id, "cycle", "update"),
   ]);
 
   const rows: CycleRow[] = cycles.map((c) => ({
@@ -74,7 +78,7 @@ async function TeamCyclesContent({
           workspaceSlug={workspaceSlug}
           teamKey={team.key}
           cycles={rows}
-          canManage
+          canManage={canManage}
         />
       )}
     </div>

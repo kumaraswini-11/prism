@@ -1,3 +1,4 @@
+import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 import type * as React from "react";
 
@@ -32,17 +33,33 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="card-title"
-      className={cn(
+// CardTitle is a div by default because correct heading level is
+// context-dependent — but most cards ARE section headings, and a div is
+// invisible to AT either way. Pass the level explicitly where the card
+// sections a page, with the content inside the render element:
+// <CardTitle render={<h2>General</h2>} />. Content lives inside the
+// element rather than as CardTitle children because static a11y linting
+// (correctly) rejects empty headings — the render element IS the heading.
+// The render prop is the base-ui composition idiom, implemented through
+// the official useRender hook so className/props merge exactly like every
+// other primitive.
+function CardTitle({
+  className,
+  render,
+  ...props
+}: useRender.ComponentProps<"div">) {
+  return useRender({
+    render,
+    defaultTagName: "div",
+    props: {
+      "data-slot": "card-title",
+      ...props,
+      className: cn(
         "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
         className,
-      )}
-      {...props}
-    />
-  );
+      ),
+    },
+  });
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {

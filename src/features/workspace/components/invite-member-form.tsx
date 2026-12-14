@@ -67,7 +67,6 @@ export function InviteMemberForm({
             control={form.control}
             name="email"
             label="Email address"
-            labelSrOnly
             className="flex-1"
           >
             {(field) => (
@@ -88,7 +87,6 @@ export function InviteMemberForm({
               control={form.control}
               name="teamId"
               label="Team"
-              labelSrOnly
               className="flex-1 @lg:w-36 @lg:flex-none"
             >
               {(field) => (
@@ -103,6 +101,7 @@ export function InviteMemberForm({
                   <SelectTrigger
                     id={field.id}
                     aria-invalid={field["aria-invalid"]}
+                    aria-describedby={field["aria-describedby"]}
                     className="w-full"
                   >
                     <SelectValue placeholder="Team" />
@@ -122,7 +121,6 @@ export function InviteMemberForm({
             control={form.control}
             name="role"
             label="Role"
-            labelSrOnly
             className="flex-1 @lg:w-32 @lg:flex-none"
           >
             {(field) => (
@@ -134,6 +132,7 @@ export function InviteMemberForm({
                 <SelectTrigger
                   id={field.id}
                   aria-invalid={field["aria-invalid"]}
+                  aria-describedby={field["aria-describedby"]}
                   className="w-full"
                 >
                   <SelectValue placeholder="Role" />
@@ -151,7 +150,7 @@ export function InviteMemberForm({
           <Button
             type="submit"
             disabled={form.formState.isSubmitting}
-            className="@lg:self-start"
+            className="@lg:mt-7"
           >
             {form.formState.isSubmitting ? "Inviting…" : "Invite"}
           </Button>

@@ -67,7 +67,11 @@ export function ArchiveProjectButton({
             nothing is deleted.
           </DialogDescription>
         </DialogHeader>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button
             variant="outline"
@@ -113,7 +117,11 @@ export function UnarchiveProjectButton({
 
   return (
     <div className="flex items-center gap-2">
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
       <Button
         variant="outline"
         size="sm"

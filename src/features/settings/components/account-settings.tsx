@@ -51,17 +51,7 @@ import {
 import { actionSubmit } from "@/lib/action-submit";
 import { signIn, signOut } from "@/lib/auth-client";
 import { formatTimestampDateTime } from "@/lib/date";
-
-function initialsFor(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "?"
-  );
-}
+import { getInitials } from "@/lib/utils";
 
 export function ProfileForm({
   defaultValues,
@@ -88,7 +78,7 @@ export function ProfileForm({
         <Avatar className="size-16">
           {image ? <AvatarImage key={image} src={image} alt="" /> : null}
           <AvatarFallback className="text-lg">
-            {initialsFor(name)}
+            {getInitials(name)}
           </AvatarFallback>
         </Avatar>
         <div>

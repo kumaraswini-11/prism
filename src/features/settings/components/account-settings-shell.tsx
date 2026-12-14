@@ -3,7 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { buttonVariants } from "@/components/shadcn-ui/button";
+import { Button } from "@/components/shadcn-ui/button";
 import { getWorkspaceBySlug, getWorkspaceDestination } from "@/data/workspace";
 import { AccountSettingsNav } from "@/features/settings/components/account-settings-nav";
 
@@ -40,13 +40,16 @@ export async function AccountSettingsShell({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <Link
-          href={backHref}
-          className={`${buttonVariants({ variant: "ghost", size: "sm" })} -ml-2 w-fit text-muted-foreground`}
+        <Button
+          render={<Link href={backHref} />}
+          nativeButton={false}
+          variant="ghost"
+          size="sm"
+          className="-ml-2 w-fit text-muted-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden />
           {backLabel}
-        </Link>
+        </Button>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="text-sm text-muted-foreground">{description}</p>

@@ -48,9 +48,7 @@ async function SecuritySettings({
     >
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Sign-in methods
-          </CardTitle>
+          <CardTitle render={<h2>Sign-in methods</h2>} />
           <CardDescription>
             Manage how you prove your identity when signing in.
           </CardDescription>
@@ -80,9 +78,7 @@ async function SecuritySettings({
 
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Sessions
-          </CardTitle>
+          <CardTitle render={<h2>Sessions</h2>} />
           <CardDescription>
             Devices currently signed in to this account. Signed in as{" "}
             {session.user.email}.

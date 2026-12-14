@@ -9,6 +9,7 @@ import {
   completeCycleAction,
 } from "@/app/(workspace)/[workspaceSlug]/teams/[teamKey]/cycles/actions";
 import { ProgressBar } from "@/components/progress-bar";
+import { Badge } from "@/components/shadcn-ui/badge";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -93,7 +94,11 @@ function CompleteCycleButton({
             )}
           </DialogDescription>
         </DialogHeader>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button onClick={confirm} disabled={isPending}>
             {isPending ? "Completing…" : "Complete cycle"}
@@ -137,7 +142,11 @@ function ActivateCycleButton({
       >
         {isPending ? "Activating…" : "Activate"}
       </Button>
-      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+      {error ? (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -182,21 +191,24 @@ export function CycleList({
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-medium">{cycle.displayName}</h2>
-                  <span
+                  <Badge
+                    variant="outline"
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-xs",
                       cycle.status === "active"
                         ? "border-primary/40 text-primary"
                         : "text-muted-foreground",
                     )}
                   >
                     {STATUS_COPY[cycle.status]}
-                  </span>
+                  </Badge>
                   {cycle.isOverdue ? (
-                    <span className="rounded-full border border-destructive/40 px-2 py-0.5 text-xs text-destructive">
+                    <Badge
+                      variant="outline"
+                      className="border-destructive/40 text-destructive"
+                    >
                       Ended {-cycle.daysRemaining}{" "}
                       {cycle.daysRemaining === -1 ? "day" : "days"} ago
-                    </span>
+                    </Badge>
                   ) : null}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">

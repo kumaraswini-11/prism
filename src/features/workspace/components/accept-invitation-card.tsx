@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, buttonVariants } from "@/components/shadcn-ui/button";
+import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
   CardContent,
@@ -46,9 +46,7 @@ export function AcceptInvitationCard({
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl">Workspace invitation</h1>
-        </CardTitle>
+        <CardTitle render={<h1>Workspace invitation</h1>} className="text-xl" />
         <CardDescription>
           Accept to join the workspace with your signed-in account.
         </CardDescription>
@@ -62,12 +60,14 @@ export function AcceptInvitationCard({
       </CardContent>
       <CardFooter className="flex-col gap-2">
         {state.status === "error" ? (
-          <Link
-            href="/"
-            className={`${buttonVariants({ variant: "outline" })} w-full`}
+          <Button
+            render={<Link href="/" />}
+            nativeButton={false}
+            variant="outline"
+            className="w-full"
           >
             Go to your workspaces
-          </Link>
+          </Button>
         ) : (
           <Button
             type="button"

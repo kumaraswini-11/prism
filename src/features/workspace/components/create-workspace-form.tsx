@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
@@ -13,12 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/shadcn-ui/card";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/shadcn-ui/field";
+import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
 import {
   type CreateWorkspaceValues,
@@ -54,9 +49,10 @@ export function CreateWorkspaceForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl">Create your workspace</h1>
-        </CardTitle>
+        <CardTitle
+          render={<h1>Create your workspace</h1>}
+          className="text-xl"
+        />
         <CardDescription>
           A workspace is where your team plans and executes work in {site.name}.
         </CardDescription>
@@ -64,41 +60,35 @@ export function CreateWorkspaceForm() {
       <CardContent>
         <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
           <FieldGroup>
-            <Controller
+            <FormField
               control={form.control}
               name="name"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={field.name}>Workspace name</FieldLabel>
-                  <Input
-                    {...field}
-                    id={field.name}
-                    aria-invalid={fieldState.invalid}
-                    placeholder="Acme Inc."
-                    autoComplete="organization"
-                    required
-                    onBlur={() => {
-                      field.onBlur();
-                      // Slug mirrors the name until the user edits it
-                      // manually — derivation is a convenience, not a lock.
-                      if (!form.getValues("slug")) {
-                        form.setValue(
-                          "slug",
-                          field.value
-                            .toLowerCase()
-                            .replace(/[^a-z0-9]+/g, "-")
-                            .replace(/^-+|-+$/g, ""),
-                          { shouldValidate: false },
-                        );
-                      }
-                    }}
-                  />
-                  {fieldState.invalid ? (
-                    <FieldError errors={[fieldState.error]} />
-                  ) : null}
-                </Field>
+              label="Workspace name"
+            >
+              {(field) => (
+                <Input
+                  {...field}
+                  placeholder="Acme Inc."
+                  autoComplete="organization"
+                  required
+                  onBlur={() => {
+                    field.onBlur();
+                    // Slug mirrors the name until the user edits it
+                    // manually — derivation is a convenience, not a lock.
+                    if (!form.getValues("slug")) {
+                      form.setValue(
+                        "slug",
+                        field.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, "-")
+                          .replace(/^-+|-+$/g, ""),
+                        { shouldValidate: false },
+                      );
+                    }
+                  }}
+                />
               )}
-            />
+            </FormField>
             <FormField
               control={form.control}
               name="slug"

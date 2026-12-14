@@ -54,9 +54,7 @@ export function SignInForm({ callbackPath }: { callbackPath: string }) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader className="text-center">
-        <CardTitle className="text-xl">
-          <h1>Welcome back</h1>
-        </CardTitle>
+        <CardTitle render={<h1>Welcome back</h1>} className="text-xl" />
         <CardDescription>Sign in to continue to your workspace</CardDescription>
       </CardHeader>
       <CardContent>

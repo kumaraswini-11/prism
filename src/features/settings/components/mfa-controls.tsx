@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
 
+import { Otp6Input } from "@/components/otp-input";
 import { Badge } from "@/components/shadcn-ui/badge";
 import { Button } from "@/components/shadcn-ui/button";
 import { Checkbox } from "@/components/shadcn-ui/checkbox";
@@ -18,11 +19,6 @@ import {
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
 import { Input } from "@/components/shadcn-ui/input";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/shadcn-ui/input-otp";
 import { Label } from "@/components/shadcn-ui/label";
 import { toast } from "@/components/shadcn-ui/toast";
 import { twoFactor } from "@/lib/auth-client";
@@ -249,24 +245,7 @@ function TotpSetupStep({
             Enter the current six-digit code from your authenticator app.
           </p>
         </div>
-        <InputOTP
-          maxLength={6}
-          value={code}
-          onChange={setCode}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          aria-label="Authenticator code"
-        >
-          <InputOTPGroup>
-            {[0, 1, 2, 3, 4, 5].map((index) => (
-              <InputOTPSlot
-                key={`totp-slot-${index}`}
-                index={index}
-                className="size-10"
-              />
-            ))}
-          </InputOTPGroup>
-        </InputOTP>
+        <Otp6Input value={code} onChange={setCode} />
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}

@@ -49,9 +49,7 @@ async function WorkspaceSettings({
       </div>
       <Card>
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Workspace identity
-          </CardTitle>
+          <CardTitle render={<h2>Workspace identity</h2>} />
           <CardDescription>
             The workspace name appears everywhere; the slug forms every URL.
           </CardDescription>
@@ -74,9 +72,7 @@ async function WorkspaceSettings({
       </Card>
       <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle role="heading" aria-level={2}>
-            Danger zone
-          </CardTitle>
+          <CardTitle render={<h2>Danger zone</h2>} />
           <CardDescription>
             Leaving and deletion affect your access immediately. Workspace
             deletion removes its teams, issues, cycles, projects, labels, and
