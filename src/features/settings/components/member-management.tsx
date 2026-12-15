@@ -177,7 +177,12 @@ export function MemberRows({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                ) : null}
+                ) : (
+                  // The trailing slot stays occupied even when a row has no
+                  // menu (your own row, owners) — otherwise the role control
+                  // shifts sideways row-to-row and the column misaligns.
+                  <span aria-hidden className="size-8 shrink-0" />
+                )}
               </ItemActions>
             </Item>
           );

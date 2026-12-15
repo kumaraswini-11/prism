@@ -93,6 +93,22 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Configure Resend and Google OAuth variables for real email delivery and social sign-in; production validation expects them. See [`.env.example`](.env.example) for the full contract.
 
+### Demo data
+
+For a populated workspace — realistic issues, cycles in flight, project history, and two workspaces to switch between — seed the fictional demo dataset:
+
+```bash
+NODE_ENV=development bun scripts/seed-demo.ts --reset
+```
+
+**This wipes the entire database** and replaces it with demo content; `--reset` is the confirmation. Sign in with the seeded account:
+
+| Email              | Password   |
+| ------------------ | ---------- |
+| `maya@beaconhq.io` | `demo1234` |
+
+Maya is a member of both seeded workspaces — **Beacon** (the main demo) and **Tandem** (an early-stage startup) — so the workspace switcher is fully exercisable.
+
 ### Verify changes
 
 ```bash

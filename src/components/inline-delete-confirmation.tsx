@@ -29,7 +29,7 @@ export function InlineDeleteConfirmation({
         type="button"
         variant="ghost"
         size={size}
-        className="text-destructive"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         disabled={isPending}
         onClick={() => onConfirmingChange(true)}
       >
