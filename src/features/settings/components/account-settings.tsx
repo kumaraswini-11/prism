@@ -138,7 +138,8 @@ export function AppearanceControl() {
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        Applies to this browser on this device.
+        Applies to this browser on this device. Toggle light/dark anytime with
+        ⇧⌘L (Ctrl+Shift+L on Windows/Linux).
       </p>
     </div>
   );

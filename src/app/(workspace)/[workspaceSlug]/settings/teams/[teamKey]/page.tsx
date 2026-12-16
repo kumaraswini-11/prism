@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
+import { EntityIcon } from "@/components/entity-icon";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Card,
@@ -27,6 +28,7 @@ import {
   RenameTeamDialog,
   TeamKeyDialog,
 } from "@/features/settings/components/team-general-controls";
+import { TeamIdentityControl } from "@/features/settings/components/team-identity-control";
 import { TeamLabelSection } from "@/features/settings/components/team-label-section";
 import { TeamLifecycleControls } from "@/features/settings/components/team-lifecycle-controls";
 import { TeamMembershipManager } from "@/features/settings/components/team-membership-manager";
@@ -111,7 +113,15 @@ async function TeamSettings({
           </ol>
         </nav>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{team.name}</h1>
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+            <EntityIcon
+              icon={team.icon}
+              color={team.color}
+              name={team.name}
+              className="size-8 rounded-lg"
+            />
+            {team.name}
+          </h1>
           <p className="text-sm text-muted-foreground">
             Configuration owned by this team. Changes here do not affect other
             teams unless explicitly marked as workspace-level.
@@ -141,6 +151,21 @@ async function TeamSettings({
                         Edit
                       </Button>
                     }
+                  />
+                }
+              />
+              <EditableGeneralRow
+                label="Icon"
+                value="Shown in the sidebar and navigation"
+                action={
+                  <TeamIdentityControl
+                    slug={slug}
+                    team={{
+                      id: team.id,
+                      name: team.name,
+                      icon: team.icon,
+                      color: team.color,
+                    }}
                   />
                 }
               />

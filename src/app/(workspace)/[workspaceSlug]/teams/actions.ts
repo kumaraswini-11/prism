@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { createSavedView, deleteSavedView } from "@/data/saved-view";
+import { updateTeamVisualIdentity } from "@/data/team-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { createTeamSchema } from "@/features/team/schemas";
 import { auth } from "@/lib/auth";
@@ -50,6 +51,17 @@ export async function createTeamAction(slug: string, values: unknown) {
       });
     } catch (error) {
       console.error("[team] creator membership failed", created.id, error);
+    }
+    // The bootstrap hook has landed by the time the plugin endpoint resolves
+    // (it awaits organizationHooks), so the domain row exists for this write.
+    if (parsed.data.icon || parsed.data.color) {
+      await updateTeamVisualIdentity({
+        organizationId: workspace.id,
+        teamId: created.id,
+        actorId: session.user.id,
+        icon: parsed.data.icon ?? null,
+        color: parsed.data.color ?? null,
+      });
     }
     refresh();
     return { ok: true as const };

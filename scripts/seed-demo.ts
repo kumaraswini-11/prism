@@ -55,6 +55,7 @@ import {
 } from "@/db/schema";
 import { bootstrapTeamGraph, seedWorkspaceLabels } from "@/db/seed";
 import { serializeFilters } from "@/features/issue/filter-params";
+import { isEntityColor, isEntityIcon } from "@/lib/entity-icon";
 
 // ─────────────────────────────────────────────────────────────
 // Time anchors — everything keys off "now" so the demo is always current.
@@ -165,6 +166,8 @@ const TEAMS = [
     members: ["maya", "daniel", "sofia", "james", "sarah"] as PersonKey[],
     cadenceWeeks: 2,
     archivedDaysAgo: null,
+    icon: "terminal",
+    color: "indigo",
   },
   {
     key: "des",
@@ -172,6 +175,8 @@ const TEAMS = [
     members: ["anais", "tom", "maya"] as PersonKey[],
     cadenceWeeks: null,
     archivedDaysAgo: null,
+    icon: "palette",
+    color: "pink",
   },
   {
     key: "gro",
@@ -179,6 +184,8 @@ const TEAMS = [
     members: ["priya", "leo", "sofia"] as PersonKey[],
     cadenceWeeks: 2,
     archivedDaysAgo: null,
+    icon: "trending-up",
+    color: "green",
   },
   {
     key: "ops",
@@ -186,6 +193,8 @@ const TEAMS = [
     members: [] as PersonKey[],
     cadenceWeeks: null,
     archivedDaysAgo: 68, // folded into Engineering in early October
+    icon: "wrench",
+    color: "slate",
   },
 ] as const;
 
@@ -221,6 +230,8 @@ const TEAM_LABELS: Record<string, { name: string; color: string }[]> = {
 const PROJECTS = [
   {
     key: "inbox",
+    icon: "inbox",
+    color: "blue",
     name: "Unified Inbox v2",
     lead: "maya",
     status: "started",
@@ -251,6 +262,8 @@ const PROJECTS = [
   },
   {
     key: "onboarding",
+    icon: "rocket",
+    color: "green",
     name: "Self-serve onboarding revamp",
     lead: "priya",
     status: "started",
@@ -275,6 +288,8 @@ const PROJECTS = [
   },
   {
     key: "soc2",
+    icon: "shield",
+    color: "indigo",
     name: "SOC 2 Type II",
     lead: "james",
     status: "started",
@@ -299,6 +314,8 @@ const PROJECTS = [
   },
   {
     key: "ai",
+    icon: "sparkles",
+    color: "violet",
     name: "AI reply suggestions",
     lead: "maya",
     status: "planned",
@@ -310,6 +327,8 @@ const PROJECTS = [
   },
   {
     key: "pricing",
+    icon: "gem",
+    color: "amber",
     name: "Pricing & packaging v2",
     lead: "priya",
     status: "planned",
@@ -321,6 +340,8 @@ const PROJECTS = [
   },
   {
     key: "sunset",
+    icon: "umbrella",
+    color: "slate",
     name: "Legacy dashboard sunset",
     lead: "daniel",
     status: "paused",
@@ -339,6 +360,8 @@ const PROJECTS = [
   },
   {
     key: "brand",
+    icon: "feather",
+    color: "pink",
     name: "Brand refresh",
     lead: "anais",
     status: "completed",
@@ -357,6 +380,8 @@ const PROJECTS = [
   },
   {
     key: "website",
+    icon: "globe",
+    color: "teal",
     name: "Marketing site migration",
     lead: "priya",
     status: "completed",
@@ -1431,6 +1456,8 @@ const TANDEM_CYCLES: CycleSpec[] = [
 const TANDEM_PROJECT = {
   key: "mvp",
   name: "Booking MVP — first paying customers",
+  icon: "zap",
+  color: "orange",
   lead: "nina",
   status: "started",
   startDaysAgo: 21,
@@ -1697,6 +1724,25 @@ async function main() {
     process.exit(1);
   }
 
+  // Identity values bypass the write-path validation here (direct inserts),
+  // so the seed validates them itself — and does it before the wipe: a typo
+  // in an icon or color name must fail while the old demo data still exists,
+  // never after it is already gone.
+  for (const [owner, entries] of [
+    ["TEAMS", TEAMS],
+    ["PROJECTS", PROJECTS],
+    ["TANDEM_PROJECT", [TANDEM_PROJECT]],
+  ] as const) {
+    for (const entry of entries) {
+      if (!isEntityIcon(entry.icon) || !isEntityColor(entry.color)) {
+        throw new Error(
+          `Seed vocabulary error in ${owner}: "${entry.icon}"/"${entry.color}" ` +
+            "is outside the entity-icon vocabulary (src/lib/entity-icon.ts).",
+        );
+      }
+    }
+  }
+
   await wipe();
 
   console.log("Creating people…");
@@ -1769,6 +1815,10 @@ async function main() {
       name: spec.name,
       organizationId: orgId,
     });
+    await db
+      .update(teamSettings)
+      .set({ icon: spec.icon, color: spec.color })
+      .where(eq(teamSettings.teamId, teamId));
     for (const memberKey of spec.members) {
       await db.insert(teamMember).values({
         id: id(),
@@ -1883,6 +1933,8 @@ async function main() {
       organizationId: orgId,
       name: spec.name,
       description: spec.description,
+      icon: spec.icon,
+      color: spec.color,
       status: spec.status,
       leadId: uid(spec.lead),
       startDate:
@@ -2195,6 +2247,10 @@ async function main() {
     name: "Product",
     organizationId: tandemOrgId,
   });
+  await db
+    .update(teamSettings)
+    .set({ icon: "package", color: "orange" })
+    .where(eq(teamSettings.teamId, tandemTeamId));
   teamIdByKey.set("product", tandemTeamId);
   for (const memberKey of ["nina", "marcus", "maya"] as const) {
     await db.insert(teamMember).values({
@@ -2236,6 +2292,8 @@ async function main() {
     organizationId: tandemOrgId,
     name: TANDEM_PROJECT.name,
     description: TANDEM_PROJECT.description,
+    icon: TANDEM_PROJECT.icon,
+    color: TANDEM_PROJECT.color,
     status: TANDEM_PROJECT.status,
     leadId: uid(TANDEM_PROJECT.lead),
     startDate: dateOffset(-TANDEM_PROJECT.startDaysAgo),

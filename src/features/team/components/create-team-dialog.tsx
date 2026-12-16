@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 
 import { createTeamAction } from "@/app/(workspace)/[workspaceSlug]/teams/actions";
 import { FormField } from "@/components/form-field";
+import { IconColorPicker } from "@/components/icon-color-picker";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
   createTeamSchema,
 } from "@/features/team/schemas";
 import { actionSubmit } from "@/lib/action-submit";
+import { defaultEntityIdentity } from "@/lib/entity-icon";
 
 // Wraps whatever trigger the caller supplies — the sidebar's group action
 // in practice — so the trigger stays honest to its context while the
@@ -46,6 +48,18 @@ export function CreateTeamDialog({
     resolver: zodResolver(createTeamSchema),
     defaultValues: { name: "" },
   });
+
+  // Identity starts unset and the tile previews the name-derived suggestion;
+  // the first manual pick freezes BOTH halves so the other stops drifting
+  // with the name — one choice never silently rewrites the other later.
+  const watchedName = form.watch("name");
+  const pickedIcon = form.watch("icon");
+  const pickedColor = form.watch("color");
+  const identity =
+    pickedIcon && pickedColor
+      ? { icon: pickedIcon, color: pickedColor }
+      : defaultEntityIdentity(watchedName ?? "");
+
   const onSubmit = actionSubmit(
     form,
     (values) => createTeamAction(workspaceSlug, values),
@@ -70,7 +84,23 @@ export function CreateTeamDialog({
           <FieldGroup>
             <FormField control={form.control} name="name" label="Team name">
               {(field) => (
-                <Input {...field} placeholder="Engineering" autoFocus />
+                <div className="flex items-center gap-2">
+                  <IconColorPicker
+                    icon={identity.icon}
+                    color={identity.color}
+                    name={watchedName || "?"}
+                    onChange={(next) => {
+                      form.setValue("icon", next.icon, { shouldDirty: true });
+                      form.setValue("color", next.color, { shouldDirty: true });
+                    }}
+                  />
+                  <Input
+                    {...field}
+                    placeholder="Engineering"
+                    autoFocus
+                    className="flex-1"
+                  />
+                </div>
               )}
             </FormField>
           </FieldGroup>

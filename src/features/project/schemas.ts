@@ -1,6 +1,32 @@
 import { z } from "zod";
 
+import {
+  type EntityColorName,
+  type EntityIconName,
+  isEntityColor,
+  isEntityIcon,
+} from "@/lib/entity-icon";
 import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
+
+// Stored as plain text but closed-world validated — a name outside the
+// vocabulary can never reach the database, so renderers can trust the union.
+// z.custom rather than refine: refine widens input/output apart (string in,
+// union out) and react-hook-form's resolver typing rejects the mismatch.
+// custom keeps both sides the vocabulary union, so forms stay type-aligned.
+export const entityIconSchema = z
+  .custom<EntityIconName>(
+    (value) => typeof value === "string" && isEntityIcon(value),
+    "Choose an icon from the set",
+  )
+  .nullable()
+  .optional();
+export const entityColorSchema = z
+  .custom<EntityColorName>(
+    (value) => typeof value === "string" && isEntityColor(value),
+    "Choose a color from the set",
+  )
+  .nullable()
+  .optional();
 
 export const projectNameSchema = z
   .string()
@@ -39,6 +65,8 @@ export const projectDateSchema = z
 export const createProjectSchema = z.object({
   name: projectNameSchema,
   description: projectDescriptionSchema.optional(),
+  icon: entityIconSchema,
+  color: entityColorSchema,
   // YYYY-MM-DD from a date input; empty means no target.
   targetDate: projectDateSchema.optional().or(z.literal("")),
 });
@@ -52,6 +80,8 @@ const optionalDate = projectDateSchema.optional().or(z.literal(""));
 export const editProjectSchema = z.object({
   name: projectNameSchema,
   description: projectDescriptionSchema.optional(),
+  icon: entityIconSchema,
+  color: entityColorSchema,
   status: z.enum(PROJECT_STATUS_VALUES),
   leadId: z.string(),
   startDate: optionalDate,

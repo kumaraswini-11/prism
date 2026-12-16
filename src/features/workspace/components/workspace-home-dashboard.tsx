@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { EmptyState } from "@/components/empty-state";
+import { EntityIcon } from "@/components/entity-icon";
 import { ProgressBar } from "@/components/progress-bar";
 import type { getWorkspaceActiveCycleWindow } from "@/data/cycle";
 import type { getHomeAssignedIssues } from "@/data/issue";
@@ -259,6 +260,11 @@ function Projects({
                   >
                     <span className="flex items-center justify-between gap-3">
                       <span className="flex min-w-0 items-center gap-2">
+                        <EntityIcon
+                          icon={item.icon}
+                          color={item.color}
+                          name={item.name}
+                        />
                         {health ? (
                           <span
                             aria-hidden

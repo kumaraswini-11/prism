@@ -42,6 +42,7 @@ export type NewIssueData = {
   labels: { id: string; name: string; color: string; teamId: string | null }[];
   projects: { id: string; name: string }[];
   cycles: { id: string; teamId: string; label: string }[];
+  states: { id: string; teamId: string; name: string; isDefault: boolean }[];
 };
 
 // The workspace-wide create surface. Team is preselected from context when
@@ -104,12 +105,25 @@ export function NewIssueDialog({
     if (!listenToShortcut) return;
     function onNewIssue(event: Event) {
       setOpen(true);
-      const detail = (event as CustomEvent<{ teamId?: string }>).detail;
-      prefillRouteTeam(detail?.teamId);
+      const detail = (
+        event as CustomEvent<{ teamId?: string; stateId?: string }>
+      ).detail;
+      // A state prefill implies its team — states are team-scoped — so the
+      // column quick-add carries only the state and the team follows it.
+      const stateTeamId = detail?.stateId
+        ? data.states.find((state) => state.id === detail.stateId)?.teamId
+        : undefined;
+      prefillRouteTeam(detail?.teamId ?? stateTeamId);
+      if (
+        detail?.stateId &&
+        data.states.some((state) => state.id === detail.stateId)
+      ) {
+        form.setValue("stateId", detail.stateId);
+      }
     }
     document.addEventListener(NEW_ISSUE_EVENT, onNewIssue);
     return () => document.removeEventListener(NEW_ISSUE_EVENT, onNewIssue);
-  }, [listenToShortcut, prefillRouteTeam]);
+  }, [listenToShortcut, prefillRouteTeam, data.states, form]);
 
   const teamId = form.watch("teamId");
   // Workspace labels plus the chosen team's own labels — the write-path
@@ -121,6 +135,15 @@ export function NewIssueDialog({
   // Cycles are team-scoped like labels — the picker mirrors the write-path
   // invariant so an impossible selection cannot even be offered.
   const teamCycles = data.cycles.filter((cycle) => cycle.teamId === teamId);
+  // Same invariant for states: the picker offers only the chosen team's
+  // workflow. Unset means the team's default — exactly what the server
+  // falls back to — so the displayed value never lies about the outcome.
+  const teamStates = data.states.filter((state) => state.teamId === teamId);
+  const stateIdValue = form.watch("stateId");
+  const effectiveStateId =
+    stateIdValue && teamStates.some((state) => state.id === stateIdValue)
+      ? stateIdValue
+      : (teamStates.find((state) => state.isDefault)?.id ?? "");
 
   async function onSubmit(values: CreateIssueValues) {
     const result = await createIssueAction(workspaceSlug, {
@@ -279,6 +302,7 @@ export function NewIssueDialog({
                       onValueChange={(value) => {
                         field.onChange(value);
                         form.setValue("cycleId", null);
+                        form.setValue("stateId", undefined);
                         // Workspace labels survive a team switch; labels owned
                         // by the previous team do not. Filtering here keeps
                         // hidden, now-unselectable ids out of the submit payload.
@@ -309,6 +333,36 @@ export function NewIssueDialog({
                         {data.teams.map((team) => (
                           <SelectItem key={team.id} value={team.id}>
                             {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <Controller
+                  name="stateId"
+                  control={form.control}
+                  render={({ field }) => (
+                    <Select
+                      items={teamStates.map((state) => ({
+                        value: state.id,
+                        label: state.name,
+                      }))}
+                      value={effectiveStateId}
+                      onValueChange={(value) => field.onChange(value)}
+                      disabled={teamStates.length === 0}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className="w-36"
+                        aria-label="Status"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teamStates.map((state) => (
+                          <SelectItem key={state.id} value={state.id}>
+                            {state.name}
                           </SelectItem>
                         ))}
                       </SelectContent>

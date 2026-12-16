@@ -9,6 +9,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  notInArray,
   sql,
 } from "drizzle-orm";
 import { cache } from "react";
@@ -32,6 +33,8 @@ export const getWorkspaceProjects = cache(async (organizationId: string) => {
       id: project.id,
       name: project.name,
       description: project.description,
+      icon: project.icon,
+      color: project.color,
       status: project.status,
       leadId: project.leadId,
       leadName: user.name,
@@ -50,6 +53,39 @@ export const getWorkspaceProjects = cache(async (organizationId: string) => {
     .orderBy(asc(project.name));
 });
 
+// Sidebar quick-access read, deliberately lean. Semantics: active work only
+// (completed/canceled projects have nowhere to go in daily navigation),
+// alphabetical because quick-access rows live in spatial memory — a recency
+// ordering would reshuffle the row positions under the user's muscle memory.
+// The cap follows the teams scale answer: projects outgrow teams, so rows
+// truncate at 7 with the index one click away via the "All projects" tail.
+// Pinning/favorites is the enterprise answer if truncation ever bites.
+export const SIDEBAR_PROJECT_LIMIT = 7;
+
+export const getSidebarProjects = cache(async (organizationId: string) => {
+  const rows = await db
+    .select({
+      id: project.id,
+      name: project.name,
+      icon: project.icon,
+      color: project.color,
+    })
+    .from(project)
+    .where(
+      and(
+        eq(project.organizationId, organizationId),
+        isNull(project.archivedAt),
+        notInArray(project.status, ["completed", "canceled"]),
+      ),
+    )
+    .orderBy(asc(project.name))
+    .limit(SIDEBAR_PROJECT_LIMIT + 1);
+  return {
+    projects: rows.slice(0, SIDEBAR_PROJECT_LIMIT),
+    hasMore: rows.length > SIDEBAR_PROJECT_LIMIT,
+  };
+});
+
 export const getProjectById = cache(
   async (organizationId: string, projectId: string) => {
     const rows = await db
@@ -57,6 +93,8 @@ export const getProjectById = cache(
         id: project.id,
         name: project.name,
         description: project.description,
+        icon: project.icon,
+        color: project.color,
         status: project.status,
         leadId: project.leadId,
         leadName: user.name,
@@ -181,6 +219,8 @@ export const getHomeProjectWindow = cache(
       .select({
         id: project.id,
         name: project.name,
+        icon: project.icon,
+        color: project.color,
         status: project.status,
         targetDate: project.targetDate,
       })
@@ -269,6 +309,8 @@ export async function createProject({
   actorId,
   name,
   description,
+  icon,
+  color,
   leadId,
   targetDate,
 }: {
@@ -276,6 +318,8 @@ export async function createProject({
   actorId: string;
   name: string;
   description?: string | null;
+  icon?: string | null;
+  color?: string | null;
   leadId?: string | null;
   targetDate?: string | null;
 }) {
@@ -291,6 +335,8 @@ export async function createProject({
       organizationId,
       name,
       description: description ?? null,
+      icon: icon ?? null,
+      color: color ?? null,
       leadId: leadId ?? null,
       targetDate: targetDate ?? null,
     }),

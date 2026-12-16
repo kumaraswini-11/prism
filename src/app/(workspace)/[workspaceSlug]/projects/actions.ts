@@ -22,6 +22,7 @@ import {
   projectDescriptionSchema,
   projectNameSchema,
 } from "@/features/project/schemas";
+import { isEntityColor, isEntityIcon } from "@/lib/entity-icon";
 import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
 
 // Thin by architecture rule: validate, authorize, delegate, refresh. All
@@ -44,6 +45,8 @@ export async function createProjectAction(slug: string, values: unknown) {
       actorId: session.user.id,
       name: parsed.data.name,
       description: parsed.data.description || null,
+      icon: parsed.data.icon ?? null,
+      color: parsed.data.color ?? null,
       targetDate: parsed.data.targetDate || null,
     });
     refresh();
@@ -112,6 +115,14 @@ const updateProjectSchema = z.object({
   projectId: z.string().min(1),
   name: projectNameSchema.optional(),
   description: projectDescriptionSchema.nullish(),
+  icon: z
+    .custom<string>((value) => typeof value === "string" && isEntityIcon(value))
+    .nullish(),
+  color: z
+    .custom<string>(
+      (value) => typeof value === "string" && isEntityColor(value),
+    )
+    .nullish(),
   status: z.enum(PROJECT_STATUS_VALUES).optional(),
   leadId: z.string().min(1).nullish(),
   startDate: projectDateSchema.nullish(),

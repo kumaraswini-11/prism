@@ -10,6 +10,7 @@ import {
   setTeamArchived,
   updateTeamCycleCadence,
   updateTeamKey,
+  updateTeamVisualIdentity,
 } from "@/data/team-writes";
 import {
   createWorkflowState,
@@ -27,6 +28,7 @@ import {
   workflowStateSchema,
 } from "@/features/settings/schemas";
 import { auth } from "@/lib/auth";
+import { isEntityColor, isEntityIcon } from "@/lib/entity-icon";
 
 async function teamPermission(slug: string, action: "update" | "delete") {
   return requireWorkspacePermission(slug, { team: [action] });
@@ -43,6 +45,39 @@ export async function renameTeamAction(slug: string, values: unknown) {
         teamId: parsed.data.teamId,
         data: { name: parsed.data.name, organizationId: workspace.id },
       },
+    });
+    refresh();
+    return { ok: true as const };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// Vocabulary-validated server-side, not just in the client form — a crafted
+// payload can never store an off-vocabulary name.
+const teamIdentitySchema = z.object({
+  teamId: z.string().min(1),
+  icon: z
+    .custom<string>((value) => typeof value === "string" && isEntityIcon(value))
+    .nullish(),
+  color: z
+    .custom<string>(
+      (value) => typeof value === "string" && isEntityColor(value),
+    )
+    .nullish(),
+});
+
+export async function updateTeamIdentityAction(slug: string, values: unknown) {
+  const parsed = teamIdentitySchema.safeParse(values);
+  if (!parsed.success) return { error: "Choose a valid icon and color." };
+  try {
+    const { workspace, session } = await teamPermission(slug, "update");
+    await updateTeamVisualIdentity({
+      organizationId: workspace.id,
+      actorId: session.user.id,
+      teamId: parsed.data.teamId,
+      icon: parsed.data.icon ?? null,
+      color: parsed.data.color ?? null,
     });
     refresh();
     return { ok: true as const };

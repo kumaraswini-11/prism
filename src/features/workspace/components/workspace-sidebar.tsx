@@ -12,6 +12,7 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { requireSession } from "@/data/auth";
+import { getSidebarProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
 import {
   getUserWorkspaces,
@@ -42,11 +43,20 @@ export async function WorkspaceSidebar({
   const sessionPromise = requireSession();
   const workspacesPromise = getUserWorkspaces();
   const workspace = await requireWorkspaceAccess(slug);
-  const [session, workspaces, teams, canCreateTeam] = await Promise.all([
+  const [
+    session,
+    workspaces,
+    teams,
+    sidebarProjects,
+    canCreateTeam,
+    canCreateProject,
+  ] = await Promise.all([
     sessionPromise,
     workspacesPromise,
     getWorkspaceTeams(workspace.id),
+    getSidebarProjects(workspace.id),
     hasWorkspacePermission(workspace.id, "team", "create"),
+    hasWorkspacePermission(workspace.id, "project", "create"),
   ]);
   return (
     <Sidebar collapsible="icon">
@@ -64,7 +74,10 @@ export async function WorkspaceSidebar({
         <SidebarNav
           workspaceSlug={slug}
           teams={teams}
+          projects={sidebarProjects.projects}
+          hasMoreProjects={sidebarProjects.hasMore}
           canCreateTeam={canCreateTeam}
+          canCreateProject={canCreateProject}
         />
       </SidebarContent>
       <SidebarFooter className="p-2">
@@ -95,7 +108,7 @@ export function WorkspaceSidebarSkeleton() {
         {[
           { id: "main", count: 2 },
           { id: "teams", count: 3 },
-          { id: "projects", count: 1 },
+          { id: "projects", count: 4 },
         ].map(({ id, count }, group) => (
           <SidebarGroup key={id}>
             {group > 0 ? <Skeleton className="mx-2 mb-1 h-3 w-12" /> : null}
@@ -103,7 +116,7 @@ export function WorkspaceSidebarSkeleton() {
               <SidebarMenu>
                 {["a", "b", "c"].slice(0, count).map((suffix) => (
                   <SidebarMenuItem key={`${id}-${suffix}`}>
-                    <SidebarMenuSkeleton showIcon={group === 0} />
+                    <SidebarMenuSkeleton showIcon />
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

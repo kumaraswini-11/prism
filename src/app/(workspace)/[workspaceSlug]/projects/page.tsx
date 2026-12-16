@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/empty-state";
+import { EntityIcon } from "@/components/entity-icon";
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceProjectSummaries } from "@/data/project";
@@ -42,6 +43,12 @@ async function ProjectsContent({
                 }
                 className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50"
               >
+                <EntityIcon
+                  icon={project.icon}
+                  color={project.color}
+                  name={project.name}
+                  className="size-7 rounded-md"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
                     {project.name}

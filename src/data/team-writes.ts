@@ -95,6 +95,38 @@ export async function updateTeamKey(input: {
   }
 }
 
+// Visual identity is domain-owned end to end — it lives on the domain half
+// precisely so the plugin's team row never has to know about it. No-op when
+// nothing changes, so callers can pass the pair unconditionally.
+export async function updateTeamVisualIdentity(input: {
+  organizationId: string;
+  teamId: string;
+  actorId: string;
+  icon?: string | null;
+  color?: string | null;
+}) {
+  const existing = await getTeamSettingsRow(input.organizationId, input.teamId);
+  const icon = input.icon === undefined ? existing.icon : input.icon;
+  const color = input.color === undefined ? existing.color : input.color;
+  if (icon === existing.icon && color === existing.color) {
+    return;
+  }
+  await db.batch([
+    db
+      .update(teamSettings)
+      .set({ icon, color })
+      .where(eq(teamSettings.teamId, input.teamId)),
+    auditEventInsert({
+      organizationId: input.organizationId,
+      actorId: input.actorId,
+      action: "team.identity_updated",
+      entityType: "team",
+      entityId: input.teamId,
+      metadata: { icon, color },
+    }),
+  ]);
+}
+
 export async function setTeamArchived(input: {
   organizationId: string;
   teamId: string;

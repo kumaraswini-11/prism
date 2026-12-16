@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { EntityIcon } from "@/components/entity-icon";
 import { Badge } from "@/components/shadcn-ui/badge";
 import { Progress } from "@/components/shadcn-ui/progress";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
@@ -53,6 +54,12 @@ async function ProjectContent({
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
+            <EntityIcon
+              icon={project.icon}
+              color={project.color}
+              name={project.name}
+              className="size-6 rounded-md"
+            />
             <h1 className="text-base font-semibold">{project.name}</h1>
             {project.archivedAt ? (
               <Badge variant="outline" className="text-muted-foreground">

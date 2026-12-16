@@ -7,9 +7,10 @@
 //
 // Shape encodes behavior honestly: entries with `suffix` are navigation
 // chords (g then key), entries with `event` are lone-key actions dispatched
-// as DOM events to whichever island owns the dialog. The palette's own
-// chord (cmd/ctrl-K) is neither — the palette listens for it internally,
-// so the entry carries neither field and exists for documentation only.
+// as DOM events to whichever island owns the dialog. Entries with neither
+// are documentation-only for chords owned elsewhere — the palette listens
+// for cmd/ctrl-K internally, the sidebar provider for cmd/ctrl-B, and the
+// keymap itself intercepts ctrl/cmd-shift-L before its own modifier bail.
 
 export const NEW_ISSUE_EVENT = "prism:new-issue";
 export const SHORTCUTS_EVENT = "prism:shortcuts";
@@ -50,6 +51,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     keys: "⌘K",
     description: "Command palette (Ctrl+K on Windows/Linux)",
+    group: "Actions",
+  },
+  {
+    keys: "⌘B",
+    description: "Toggle sidebar (Ctrl+B on Windows/Linux)",
+    group: "Actions",
+  },
+  {
+    keys: "⇧⌘L",
+    description: "Toggle light/dark theme (Ctrl+Shift+L on Windows/Linux)",
     group: "Actions",
   },
   {

@@ -46,6 +46,19 @@ export const getTeamWorkflowStates = cache(async (teamId: string) => {
   return sortWorkflowStates(rows);
 });
 
+// Every team's workflow in one workspace-scoped read — the create-issue
+// dialog's state picker needs all of them at once (the choice implies the
+// team), and one indexed query beats a per-team fan-out at any team count.
+export const getWorkspaceWorkflowStates = cache(
+  async (organizationId: string) => {
+    const rows = await db
+      .select()
+      .from(workflowState)
+      .where(eq(workflowState.organizationId, organizationId));
+    return sortWorkflowStates(rows);
+  },
+);
+
 // The team's default state — exactly one exists by the partial unique
 // index. New issues land here when no explicit state is chosen.
 export async function getDefaultWorkflowState(teamId: string) {

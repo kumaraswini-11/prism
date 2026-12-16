@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -9,8 +9,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/shadcn-ui/dropdown-menu";
+import { SidebarIdentityTrigger } from "@/features/workspace/components/sidebar-identity-trigger";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { organization } from "@/lib/auth-client";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ function WorkspaceToken({
 }) {
   return (
     <span
+      aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center rounded border bg-muted text-10 font-semibold uppercase",
         className,
@@ -56,6 +58,7 @@ export function WorkspaceSwitcher({
   currentSlug: string;
 }) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const current = workspaces.find((w) => w.slug === currentSlug);
 
   function switchTo(slug: string) {
@@ -74,24 +77,22 @@ export function WorkspaceSwitcher({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-hidden group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="Switch workspace"
+      <SidebarIdentityTrigger
+        label="Switch workspace"
+        tooltip={current?.name ?? "Select workspace"}
+        visual={
+          <WorkspaceToken
+            name={current?.name ?? "?"}
+            className="size-6 rounded-md"
+          />
+        }
       >
-        <WorkspaceToken
-          name={current?.name ?? "?"}
-          className="size-6 rounded-md group-data-[collapsible=icon]:size-7"
-        />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold group-data-[collapsible=icon]:hidden">
+        <span className="block truncate text-sm font-semibold">
           {current?.name ?? "Select workspace"}
         </span>
-        <ChevronsUpDown
-          className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
+      </SidebarIdentityTrigger>
       <DropdownMenuContent
-        side="right"
+        side={isMobile ? "bottom" : "right"}
         align="start"
         sideOffset={8}
         className="w-64"

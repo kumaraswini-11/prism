@@ -39,6 +39,8 @@ export type UpdateProjectInput = {
   actorId: string;
   name?: string;
   description?: string | null;
+  icon?: string | null;
+  color?: string | null;
   status?: ProjectStatus;
   leadId?: string | null;
   startDate?: string | null;
@@ -77,6 +79,8 @@ export async function updateProject(input: UpdateProjectInput) {
   if (input.name !== undefined) changes.name = input.name.trim();
   if (input.description !== undefined)
     changes.description = input.description?.trim() || null;
+  if (input.icon !== undefined) changes.icon = input.icon;
+  if (input.color !== undefined) changes.color = input.color;
   if (input.status !== undefined) changes.status = input.status;
   if (input.leadId !== undefined) changes.leadId = input.leadId;
   if (input.startDate !== undefined) changes.startDate = input.startDate;

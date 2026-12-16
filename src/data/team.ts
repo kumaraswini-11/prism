@@ -15,6 +15,8 @@ export const getWorkspaceTeams = cache(async (organizationId: string) => {
       name: team.name,
       key: teamSettings.key,
       memberCount: team.memberCount,
+      icon: teamSettings.icon,
+      color: teamSettings.color,
     })
     .from(team)
     .innerJoin(teamSettings, eq(teamSettings.teamId, team.id))
@@ -36,6 +38,8 @@ export const getTeamByKey = cache(
         id: team.id,
         name: team.name,
         key: teamSettings.key,
+        icon: teamSettings.icon,
+        color: teamSettings.color,
       })
       .from(team)
       .innerJoin(teamSettings, eq(teamSettings.teamId, team.id))
@@ -61,6 +65,8 @@ export const getWorkspaceTeamSettingsByKey = cache(
         name: team.name,
         key: teamSettings.key,
         memberCount: team.memberCount,
+        icon: teamSettings.icon,
+        color: teamSettings.color,
         archivedAt: teamSettings.archivedAt,
         cycleCadenceWeeks: teamSettings.cycleCadenceWeeks,
         cycleAutoCreate: teamSettings.cycleAutoCreate,
@@ -148,6 +154,8 @@ export const getWorkspaceTeamSettings = cache(
         name: team.name,
         key: teamSettings.key,
         memberCount: team.memberCount,
+        icon: teamSettings.icon,
+        color: teamSettings.color,
         archivedAt: teamSettings.archivedAt,
         cycleCadenceWeeks: teamSettings.cycleCadenceWeeks,
         cycleAutoCreate: teamSettings.cycleAutoCreate,

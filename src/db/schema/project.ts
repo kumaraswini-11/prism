@@ -30,6 +30,11 @@ export const project = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     description: text("description"),
+    // Visual identity (lib/entity-icon.ts vocabulary) — same contract as
+    // team_settings: curated icon name + palette key, nullable with an
+    // initial-letter fallback tile.
+    icon: text("icon"),
+    color: text("color"),
     status: projectStatus("status").notNull().default("planned"),
     leadId: text("lead_id").references(() => user.id, {
       onDelete: "set null",

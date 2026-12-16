@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import { useEffect } from "react";
 
 import { SHORTCUTS } from "@/features/workspace/shortcuts";
@@ -25,6 +26,7 @@ const CHORD_WINDOW_MS = 800;
 
 export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
 
   useEffect(() => {
     let armedAt = 0;
@@ -41,6 +43,22 @@ export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      // ⇧⌘L / Ctrl+Shift+L — the theme chord Linear and Notion converge on,
+      // handled before the modifier bail precisely because the bail exists
+      // for other owners' chords. It flips the RESOLVED theme to an explicit
+      // opposite — pressing it means "not what I'm looking at", including
+      // when the current look comes from the system. No typing guard: the
+      // chord inputs no text anywhere, so nothing typed is ever stolen.
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "l"
+      ) {
+        event.preventDefault();
+        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+        return;
+      }
       if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) {
         return;
       }
@@ -80,7 +98,7 @@ export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [router, workspaceSlug]);
+  }, [router, workspaceSlug, resolvedTheme, setTheme]);
 
   return null;
 }

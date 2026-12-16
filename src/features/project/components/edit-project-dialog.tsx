@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 
 import { updateProjectAction } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
 import { FormField } from "@/components/form-field";
+import { IconColorPicker } from "@/components/icon-color-picker";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -30,6 +31,7 @@ import {
   editProjectSchema,
 } from "@/features/project/schemas";
 import { actionSubmit } from "@/lib/action-submit";
+import { defaultEntityIdentity } from "@/lib/entity-icon";
 import { PROJECT_STATUS_OPTIONS, PROJECT_STATUSES } from "@/lib/project-status";
 
 // Edit-everything in one dialog — the lifecycle fields the create dialog
@@ -40,6 +42,8 @@ type Project = {
   id: string;
   name: string;
   description: string | null;
+  icon: string | null;
+  color: string | null;
   status: (typeof PROJECT_STATUSES)[number]["value"];
   leadId: string | null;
   startDate: string | null;
@@ -61,6 +65,8 @@ export function EditProjectDialog({
     defaultValues: {
       name: project.name,
       description: project.description ?? "",
+      icon: project.icon as EditProjectValues["icon"],
+      color: project.color as EditProjectValues["color"],
       status: project.status,
       leadId: project.leadId ?? "",
       startDate: project.startDate ?? "",
@@ -74,6 +80,8 @@ export function EditProjectDialog({
         projectId: project.id,
         name: values.name,
         description: values.description || null,
+        icon: values.icon ?? null,
+        color: values.color ?? null,
         status: values.status,
         leadId: values.leadId || null,
         startDate: values.startDate || null,
@@ -87,6 +95,17 @@ export function EditProjectDialog({
     ...members.map((member) => ({ value: member.id, label: member.name })),
   ];
 
+  // Identity starts unset and the tile previews the name-derived suggestion;
+  // the first manual pick freezes BOTH halves so the other stops drifting
+  // with the name — one choice never silently rewrites the other later.
+  const watchedName = form.watch("name");
+  const pickedIcon = form.watch("icon");
+  const pickedColor = form.watch("color");
+  const identity =
+    pickedIcon && pickedColor
+      ? { icon: pickedIcon, color: pickedColor }
+      : defaultEntityIdentity(watchedName ?? "");
+
   return (
     <Dialog
       open={open}
@@ -97,6 +116,8 @@ export function EditProjectDialog({
           form.reset({
             name: project.name,
             description: project.description ?? "",
+            icon: project.icon as EditProjectValues["icon"],
+            color: project.color as EditProjectValues["color"],
             status: project.status,
             leadId: project.leadId ?? "",
             startDate: project.startDate ?? "",
@@ -124,7 +145,20 @@ export function EditProjectDialog({
           className="flex flex-col gap-4"
         >
           <FormField control={form.control} name="name" label="Name">
-            {(field) => <Input {...field} />}
+            {(field) => (
+              <div className="flex items-center gap-2">
+                <IconColorPicker
+                  icon={identity.icon}
+                  color={identity.color}
+                  name={watchedName || "?"}
+                  onChange={(next) => {
+                    form.setValue("icon", next.icon, { shouldDirty: true });
+                    form.setValue("color", next.color, { shouldDirty: true });
+                  }}
+                />
+                <Input {...field} className="flex-1" />
+              </div>
+            )}
           </FormField>
           <FormField
             control={form.control}

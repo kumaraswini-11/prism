@@ -3,6 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EntityIcon } from "@/components/entity-icon";
 import { Badge } from "@/components/shadcn-ui/badge";
 import { Button } from "@/components/shadcn-ui/button";
 import {
@@ -73,6 +74,12 @@ async function TeamsSettings({
             return (
               <li key={team.id}>
                 <Item size="sm" render={<Link href={href} />}>
+                  <EntityIcon
+                    icon={team.icon}
+                    color={team.color}
+                    name={team.name}
+                    className="size-7 rounded-md"
+                  />
                   <ItemContent>
                     <ItemTitle className="truncate">
                       <span className="flex items-center gap-2">

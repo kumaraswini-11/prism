@@ -4,6 +4,7 @@ import { cycleDisplayName, getWorkspaceAssignableCycles } from "@/data/cycle";
 import { getWorkspaceLabels } from "@/data/label";
 import { getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
+import { getWorkspaceWorkflowStates } from "@/data/workflow";
 import { getWorkspaceMembers } from "@/data/workspace";
 import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 
@@ -25,12 +26,13 @@ export async function WorkspaceNewIssue({
   triggerLabel?: string;
   listenToShortcut?: boolean;
 }) {
-  const [teams, members, labels, projects, cycles] = await Promise.all([
+  const [teams, members, labels, projects, cycles, states] = await Promise.all([
     getWorkspaceTeams(workspaceId),
     getWorkspaceMembers(workspaceId),
     getWorkspaceLabels(workspaceId),
     getWorkspaceProjects(workspaceId),
     getWorkspaceAssignableCycles(workspaceId),
+    getWorkspaceWorkflowStates(workspaceId),
   ]);
   if (teams.length === 0) return null;
   // Archived teams leave the active-team read model by design. A contextual
@@ -65,6 +67,12 @@ export async function WorkspaceNewIssue({
           id: cycle.id,
           teamId: cycle.teamId,
           label: cycleDisplayName(cycle),
+        })),
+        states: states.map((state) => ({
+          id: state.id,
+          teamId: state.teamId,
+          name: state.name,
+          isDefault: state.isDefault,
         })),
       }}
     />

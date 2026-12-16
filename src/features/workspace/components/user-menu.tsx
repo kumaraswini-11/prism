@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, CircleUserRound, LogOut } from "lucide-react";
+import { CircleUserRound, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -10,8 +10,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/shadcn-ui/dropdown-menu";
+import { SidebarIdentityTrigger } from "@/features/workspace/components/sidebar-identity-trigger";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { signOut } from "@/lib/auth-client";
 
 type UserMenuProps = {
@@ -26,6 +27,7 @@ type UserMenuProps = {
 // onboarding surface where no shell exists.
 export function UserMenu({ name, email, image, workspaceSlug }: UserMenuProps) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [signingOut, setSigningOut] = useState(false);
   async function handleSignOut() {
     setSigningOut(true);
@@ -42,28 +44,24 @@ export function UserMenu({ name, email, image, workspaceSlug }: UserMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-hidden group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="Account menu"
+      <SidebarIdentityTrigger
+        label="Account menu"
+        tooltip={name}
+        visual={
+          <GenericAvatar
+            name={name}
+            src={image ?? undefined}
+            className="size-6"
+          />
+        }
       >
-        <GenericAvatar
-          name={name}
-          src={image ?? undefined}
-          className="group-data-[collapsible=icon]:size-7"
-        />
-        <span className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-          <span className="block truncate text-sm font-medium">{name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {email}
-          </span>
+        <span className="block truncate text-sm font-medium">{name}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {email}
         </span>
-        <ChevronsUpDown
-          className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
+      </SidebarIdentityTrigger>
       <DropdownMenuContent
-        side="right"
+        side={isMobile ? "bottom" : "right"}
         align="end"
         sideOffset={8}
         className="w-64"

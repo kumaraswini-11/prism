@@ -1,6 +1,7 @@
 "use client";
 
 import { generateKeyBetween } from "fractional-indexing";
+import { Plus } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { reorderIssueAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
@@ -13,6 +14,7 @@ import {
   IssueBoardCard,
 } from "@/features/issue/components/issue-board-card";
 import { StateIcon } from "@/features/issue/components/state-icon";
+import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
 
 // The issue board is a thin domain adapter over the generic kanban
 // primitive. It owns everything the primitive deliberately does not:
@@ -166,6 +168,23 @@ export function IssueBoard({
               ? `${columnItems.length} of ${stateCounts[state.id]}`
               : columnItems.length}
           </span>
+          <button
+            type="button"
+            aria-label={`New issue in ${state.name}`}
+            title={`New issue in ${state.name}`}
+            // The state implies the team — the workspace dialog derives
+            // both from this one id, so the payload stays minimal.
+            onClick={() =>
+              document.dispatchEvent(
+                new CustomEvent(NEW_ISSUE_EVENT, {
+                  detail: { stateId: state.id },
+                }),
+              )
+            }
+            className="ml-auto flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <Plus aria-hidden className="size-3.5" />
+          </button>
         </header>
       )}
       renderCard={(issue) => (

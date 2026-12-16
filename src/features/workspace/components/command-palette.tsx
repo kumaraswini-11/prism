@@ -8,10 +8,12 @@ import {
   Inbox,
   Keyboard,
   Search,
+  SunMoon,
   Users,
   UsersRound,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import { useEffect, useState, useTransition } from "react";
 
 import { searchWorkspaceIssuesAction } from "@/app/(workspace)/[workspaceSlug]/actions";
@@ -55,6 +57,7 @@ export function CommandPalette({
   teams: { id: string; name: string; key: string }[];
 }) {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -237,6 +240,19 @@ export function CommandPalette({
                 ))}
               </CommandGroup>
             ) : null}
+            <CommandGroup heading="Preferences">
+              <CommandItem
+                value="Toggle light dark theme appearance"
+                onSelect={() => {
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark");
+                  setOpen(false);
+                }}
+              >
+                <SunMoon aria-hidden />
+                <span>Toggle light/dark theme</span>
+                <Kbd className="ml-auto">{isMac ? "⇧⌘L" : "Ctrl ⇧ L"}</Kbd>
+              </CommandItem>
+            </CommandGroup>
             <CommandGroup heading="Help">
               <CommandItem
                 value="Keyboard shortcuts"

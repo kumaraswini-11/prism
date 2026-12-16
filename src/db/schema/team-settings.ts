@@ -37,6 +37,11 @@ export const teamSettings = pgTable(
     // Same lock-target pattern as the issue counter: one row, one batch
     // increment, no separate counter table.
     lastCycleNumber: integer("last_cycle_number").notNull().default(0),
+    // Visual identity (lib/entity-icon.ts vocabulary): a curated lucide icon
+    // name plus a palette key. Both nullable — entities created before the
+    // feature or without a choice render the initial-letter fallback tile.
+    icon: text("icon"),
+    color: text("color"),
     // Archive is domain-owned: the plugin's team row has no lifecycle state.
     // Null means active; a timestamp means the team leaves navigation and
     // pickers while its issues and history remain intact.
