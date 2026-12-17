@@ -39,7 +39,7 @@ In optics, a **prism** turns scattered white light into an ordered spectrum. Pri
 
 Legacy trackers often bog teams down in configuration and manual ticket grooming, while lightweight tools can lack the structure required for real delivery. **Prism is built for both speed and structure:**
 
-- **Keyboard-first velocity:** Navigate boards, filter views, and update issues with `Cmd/Ctrl + K`, navigation chords, and keyboard-operable dialogs.
+- **Keyboard-first velocity:** Navigate boards, filter views, and update issues with `Cmd/Ctrl + K`, navigation chords, and keyboard-operable dialogs — all documented in the `?` shortcuts sheet, from sidebar toggle (`Cmd/Ctrl + B`) to theme switch (`Cmd/Ctrl + Shift + L`).
 - **Structured without friction:** Workspaces contain teams; teams run cycles and execute issues, while workspace-level projects group delivery across teams.
 - **Honest execution data:** Computed progress, explicit cycle state, enforced permissions, and rendered-of-total scale counts — no decorative product truth.
 - **AI-native by design, not by buzzword:** The long-term vision is spec-to-execution automation. That AI engine is deliberately roadmap scope, not shipped v1 functionality; today's release builds the reliable work graph it will stand on.
@@ -54,12 +54,14 @@ Legacy trackers often bog teams down in configuration and manual ticket grooming
 - **Unified Kanban & list views:** A drag-and-drop board backed by fractional indexing, plus a high-density list sharing the same manual order.
 - **URL-native filters & saved views:** Filter by state, assignee, priority, label, project, or cycle — then bookmark or share the exact lens.
 - **My Work:** Focus on open work assigned to you, then jump back into recently created issues across teams.
+- **Instant capture:** Create issues from board columns, the sidebar rail, or the `c` key — the destination team and status are already correct before you type.
 
 ### Run cycles & track projects
 
 - **Deliberate cycle management:** Explicit upcoming, active, and completed cycles; one active cycle per team; cadence continuity; lossless rollover of unfinished work.
 - **Honest project health:** Progress computed from non-canceled issues alongside `On track`, `At risk`, and `Off track` project updates.
 - **Workspace Home:** A consolidated operational dashboard for assigned work, active cycles, project health, and recent activity.
+- **Visual identity:** Curated icon-and-color identity for teams and projects — glyphs scan faster than text in the sidebar, and every creation flow previews the choice live.
 
 ### Administer securely & scale honestly
 
