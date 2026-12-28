@@ -1,14 +1,21 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
 import { createSavedView, deleteSavedView } from "@/data/saved-view";
 import { updateTeamVisualIdentity } from "@/data/team-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
+import {
+  normalizeForSerialization,
+  parseIssueFilters,
+  serializeFilters,
+} from "@/features/issue/filter-params";
 import { createTeamSchema } from "@/features/team/schemas";
+import { validationFailure } from "@/lib/action-helpers";
 import { auth } from "@/lib/auth";
+import { idSchema, savedViewQuerySchema } from "@/lib/validation";
 
 // Team creation is plugin-owned but must go through a server action: the
 // client endpoint falls back to the session's ACTIVE organization when no
@@ -20,11 +27,7 @@ import { auth } from "@/lib/auth";
 export async function createTeamAction(slug: string, values: unknown) {
   const parsed = createTeamSchema.safeParse(values);
   if (!parsed.success) {
-    const flattened = z.flattenError(parsed.error);
-    return {
-      error: "Check the highlighted fields.",
-      fieldErrors: flattened.fieldErrors,
-    };
+    return validationFailure(parsed.error);
   }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
@@ -63,7 +66,7 @@ export async function createTeamAction(slug: string, values: unknown) {
         color: parsed.data.color ?? null,
       });
     }
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -71,17 +74,36 @@ export async function createTeamAction(slug: string, values: unknown) {
 }
 
 const saveViewSchema = z.object({
-  teamId: z.string().min(1),
+  teamId: idSchema,
   name: z.string().trim().min(1).max(60),
-  query: z.string().min(1),
+  query: savedViewQuerySchema,
 });
+
+// Canonicalize the saved query through the exact URL filter parsers so
+// arbitrary paths/schemes/unknown params can never be persisted or linked.
+function canonicalizeViewQuery(rawQuery: string): string | null {
+  const params = new URLSearchParams(rawQuery.slice(1));
+  const record: Record<string, string | string[] | undefined> = {};
+  for (const key of new Set(params.keys())) {
+    const all = params.getAll(key);
+    record[key] = all.length > 1 ? all : all[0];
+  }
+  const canonical = serializeFilters(
+    normalizeForSerialization(parseIssueFilters(record)),
+  );
+  return canonical.startsWith("?") ? canonical : null;
+}
 
 // Saved views are workspace-shared by v1 decision — creation follows the
 // same permission as updating the team itself.
 export async function saveViewAction(slug: string, values: unknown) {
   const parsed = saveViewSchema.safeParse(values);
   if (!parsed.success) {
-    return { error: "A view needs a name." };
+    return { error: "A view needs a valid name and filter query." };
+  }
+  const canonicalQuery = canonicalizeViewQuery(parsed.data.query);
+  if (!canonicalQuery) {
+    return { error: "Apply at least one valid filter before saving a view." };
   }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
@@ -92,16 +114,20 @@ export async function saveViewAction(slug: string, values: unknown) {
       teamId: parsed.data.teamId,
       actorId: session.user.id,
       name: parsed.data.name,
-      query: parsed.data.query,
+      query: canonicalQuery,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function deleteViewAction(slug: string, viewId: string) {
+export async function deleteViewAction(slug: string, viewId: unknown) {
+  const parsedId = idSchema.safeParse(viewId);
+  if (!parsedId.success) {
+    return { error: "Invalid view." };
+  }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       savedView: ["delete"],
@@ -109,9 +135,9 @@ export async function deleteViewAction(slug: string, viewId: string) {
     await deleteSavedView({
       organizationId: workspace.id,
       actorId: session.user.id,
-      viewId,
+      viewId: parsedId.data,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);

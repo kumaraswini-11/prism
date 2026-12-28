@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
 
+import { sliceWindow } from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { PermissionDeniedError } from "@/data/errors";
 import { db } from "@/db";
@@ -11,8 +12,8 @@ import { comment, user } from "@/db/schema";
 // Flat comments on an issue, oldest first — a conversation reads
 // chronologically even though the timeline around it reads newest-first.
 export const getIssueComments = cache(
-  async (organizationId: string, issueId: string) => {
-    return db
+  async (organizationId: string, issueId: string, limit = 200) => {
+    const rows = await db
       .select({
         id: comment.id,
         body: comment.body,
@@ -29,7 +30,9 @@ export const getIssueComments = cache(
           eq(comment.issueId, issueId),
         ),
       )
-      .orderBy(asc(comment.createdAt));
+      .orderBy(asc(comment.createdAt))
+      .limit(limit + 1);
+    return sliceWindow(rows, limit);
   },
 );
 

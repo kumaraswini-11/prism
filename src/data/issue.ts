@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { cache } from "react";
 
+import { sliceWindow } from "@/data/_guards";
 import { db } from "@/db";
 import {
   issue,
@@ -13,6 +14,7 @@ import {
   workflowState,
 } from "@/db/schema";
 import { todayIso } from "@/lib/date";
+import { PG_INT4_MAX } from "@/lib/validation";
 
 // ---------------------------------------------------------------------------
 // Reads
@@ -248,7 +250,7 @@ export const getTeamIssues = cache(
 const TERMINAL_CATEGORIES = ["completed", "canceled"] as const;
 
 export const getAssignedIssues = cache(
-  async (organizationId: string, userId: string) => {
+  async (organizationId: string, userId: string, limit = 200) => {
     const rows = await db
       .select(issueRowSelection())
       .from(issue)
@@ -275,8 +277,13 @@ export const getAssignedIssues = cache(
         asc(issue.dueDate),
         asc(issue.orderKey),
         asc(issue.number),
-      );
-    return attachLabels(rows satisfies IssueRow[]);
+      )
+      .limit(limit + 1);
+    const window = sliceWindow(rows satisfies IssueRow[], limit);
+    return {
+      items: await attachLabels(window.items),
+      hasMore: window.hasMore,
+    };
   },
 );
 
@@ -356,12 +363,51 @@ export const getCreatedIssues = cache(
 // outgrows scanning. Matches the human identifier (ENG-142) or the title,
 // ranked key-match first; windowed hard because a palette answer is a
 // handful of rows by design.
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 export const searchIssues = cache(
   async (organizationId: string, query: string, limit = 8) => {
-    const pattern = `%${query.replace(/[%_]/g, "")}%`;
-    if (pattern === "%%") {
+    const trimmed = query.trim();
+    if (!trimmed) {
       return [];
     }
+    // Fast path for exact KEY-NUM lookup using the unique (team_id, number) index.
+    const exactMatch = IDENTIFIER_PATTERN.exec(trimmed.toUpperCase());
+    if (exactMatch) {
+      const exactNumber = Number.parseInt(exactMatch[2] ?? "0", 10);
+      if (
+        Number.isSafeInteger(exactNumber) &&
+        exactNumber >= 1 &&
+        exactNumber <= PG_INT4_MAX
+      ) {
+        const rows = await db
+          .select(issueRowSelection())
+          .from(issue)
+          .innerJoin(teamSettings, eq(teamSettings.teamId, issue.teamId))
+          .innerJoin(
+            workflowState,
+            and(
+              eq(workflowState.id, issue.stateId),
+              eq(workflowState.teamId, issue.teamId),
+            ),
+          )
+          .leftJoin(user, eq(user.id, issue.assigneeId))
+          .where(
+            and(
+              eq(issue.organizationId, organizationId),
+              eq(teamSettings.key, exactMatch[1] ?? ""),
+              eq(issue.number, exactNumber),
+            ),
+          )
+          .limit(limit);
+        if (rows.length > 0) {
+          return attachLabels(rows satisfies IssueRow[]);
+        }
+      }
+    }
+    const pattern = `%${escapeLikePattern(trimmed)}%`;
     const rows = await db
       .select(issueRowSelection())
       .from(issue)
@@ -378,8 +424,8 @@ export const searchIssues = cache(
         and(
           eq(issue.organizationId, organizationId),
           sql`(
-            ${issue.title} ilike ${pattern}
-            or ${teamSettings.key} || '-' || ${issue.number}::text ilike ${pattern}
+            ${issue.title} ilike ${pattern} escape '\\'
+            or ${teamSettings.key} || '-' || ${issue.number}::text ilike ${pattern} escape '\\'
           )`,
         ),
       )
@@ -390,7 +436,7 @@ export const searchIssues = cache(
 );
 
 export const getProjectIssues = cache(
-  async (organizationId: string, projectId: string) => {
+  async (organizationId: string, projectId: string, limit = 200) => {
     const rows = await db
       .select(issueRowSelection())
       .from(issue)
@@ -409,13 +455,18 @@ export const getProjectIssues = cache(
           eq(issue.projectId, projectId),
         ),
       )
-      .orderBy(desc(issue.updatedAt));
-    return attachLabels(rows satisfies IssueRow[]);
+      .orderBy(desc(issue.updatedAt))
+      .limit(limit + 1);
+    const window = sliceWindow(rows satisfies IssueRow[], limit);
+    return {
+      items: await attachLabels(window.items),
+      hasMore: window.hasMore,
+    };
   },
 );
 
 export const getSubIssues = cache(
-  async (organizationId: string, parentId: string) => {
+  async (organizationId: string, parentId: string, limit = 100) => {
     const rows = await db
       .select(issueRowSelection())
       .from(issue)
@@ -434,8 +485,13 @@ export const getSubIssues = cache(
           eq(issue.parentId, parentId),
         ),
       )
-      .orderBy(issue.number);
-    return attachLabels(rows satisfies IssueRow[]);
+      .orderBy(issue.number)
+      .limit(limit + 1);
+    const window = sliceWindow(rows satisfies IssueRow[], limit);
+    return {
+      items: await attachLabels(window.items),
+      hasMore: window.hasMore,
+    };
   },
 );
 
@@ -452,6 +508,9 @@ export const getIssueByIdentifier = cache(
     }
     const [, key, numberText] = match;
     const number = Number.parseInt(numberText ?? "0", 10);
+    if (!Number.isSafeInteger(number) || number < 1 || number > PG_INT4_MAX) {
+      return null;
+    }
     const settings = await db
       .select({ teamId: teamSettings.teamId, key: teamSettings.key })
       .from(teamSettings)

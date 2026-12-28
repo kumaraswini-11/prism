@@ -1,10 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 
 import { createLabel, deleteLabel, updateLabel } from "@/data/label-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import { labelSchema } from "@/features/settings/schemas";
+import { idSchema } from "@/lib/validation";
 
 export async function saveLabelAction(slug: string, values: unknown) {
   const parsed = labelSchema.safeParse(values);
@@ -31,25 +32,26 @@ export async function saveLabelAction(slug: string, values: unknown) {
         color: parsed.data.color,
       });
     }
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function deleteLabelAction(slug: string, labelId: string) {
-  if (!labelId) return { error: "Missing label." };
+export async function deleteLabelAction(slug: string, labelId: unknown) {
+  const parsedId = idSchema.safeParse(labelId);
+  if (!parsedId.success) return { error: "Missing label." };
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       label: ["delete"],
     });
     await deleteLabel({
       organizationId: workspace.id,
-      labelId,
+      labelId: parsedId.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);

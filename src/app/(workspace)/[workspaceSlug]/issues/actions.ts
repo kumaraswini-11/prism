@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createComment, deleteComment } from "@/data/comment";
@@ -16,14 +16,8 @@ import {
   createIssueSchema,
   updateIssueSchema,
 } from "@/features/issue/schemas";
-
-function validationFailure(error: z.ZodError) {
-  const flattened = z.flattenError(error);
-  return {
-    error: "Check the highlighted fields.",
-    fieldErrors: flattened.fieldErrors,
-  };
-}
+import { validationFailure } from "@/lib/action-helpers";
+import { idSchema, orderKeySchema } from "@/lib/validation";
 
 export async function createIssueAction(slug: string, values: unknown) {
   const parsed = createIssueSchema.safeParse(values);
@@ -50,7 +44,7 @@ export async function createIssueAction(slug: string, values: unknown) {
       dueDate: parsed.data.dueDate || null,
       labelIds: parsed.data.labelIds,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const, id: result.id, number: result.number };
   } catch (error) {
     return toActionError(error);
@@ -66,15 +60,16 @@ export async function updateIssueAction(slug: string, values: unknown) {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       issue: ["update"],
     });
-    const { issueId, ...fields } = parsed.data;
+    const { issueId, dueDate, ...fields } = parsed.data;
     await updateIssue({
       organizationId: workspace.id,
       actorId: session.user.id,
       issueId,
       ...fields,
-      dueDate: fields.dueDate || null,
+      // Preserve undefined so partial updates never clear dueDate silently.
+      ...(dueDate !== undefined ? { dueDate: dueDate || null } : {}),
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -82,7 +77,8 @@ export async function updateIssueAction(slug: string, values: unknown) {
 }
 
 export async function deleteIssueAction(slug: string, issueId: unknown) {
-  if (typeof issueId !== "string" || issueId.length === 0) {
+  const parsedId = idSchema.safeParse(issueId);
+  if (!parsedId.success) {
     return { error: "Invalid issue." };
   }
   try {
@@ -92,9 +88,9 @@ export async function deleteIssueAction(slug: string, issueId: unknown) {
     await deleteIssue({
       organizationId: workspace.id,
       actorId: session.user.id,
-      issueId,
+      issueId: parsedId.data,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -116,7 +112,7 @@ export async function createCommentAction(slug: string, values: unknown) {
       issueId: parsed.data.issueId,
       body: parsed.data.body,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -127,7 +123,8 @@ export async function createCommentAction(slug: string, values: unknown) {
 // the data layer verifies possession. An admin deleting someone else's
 // comment is intentionally impossible in v1.
 export async function deleteCommentAction(slug: string, commentId: unknown) {
-  if (typeof commentId !== "string" || commentId.length === 0) {
+  const parsedId = idSchema.safeParse(commentId);
+  if (!parsedId.success) {
     return { error: "Invalid comment." };
   }
   try {
@@ -137,9 +134,9 @@ export async function deleteCommentAction(slug: string, commentId: unknown) {
     await deleteComment({
       organizationId: workspace.id,
       actorId: session.user.id,
-      commentId,
+      commentId: parsedId.data,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -147,10 +144,10 @@ export async function deleteCommentAction(slug: string, commentId: unknown) {
 }
 
 const reorderIssueSchema = z.object({
-  issueId: z.string().min(1),
-  stateId: z.string().min(1),
-  beforeKey: z.string().nullable(),
-  afterKey: z.string().nullable(),
+  issueId: idSchema,
+  stateId: idSchema,
+  beforeKey: orderKeySchema.nullable(),
+  afterKey: orderKeySchema.nullable(),
 });
 
 // The board's write endpoint. Neighbor keys — never indexes — cross the

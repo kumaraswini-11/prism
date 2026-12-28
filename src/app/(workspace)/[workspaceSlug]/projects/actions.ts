@@ -1,40 +1,36 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import {
   archiveProject,
   createProject,
-  getProjectById,
-  unarchiveProject,
-} from "@/data/project";
-import {
   createProjectUpdate,
   deleteProject,
   deleteProjectUpdate,
+  unarchiveProject,
   updateProject,
 } from "@/data/project-writes";
 import { requireWorkspacePermission, toActionError } from "@/data/workspace";
 import {
   createProjectSchema,
+  entityColorSchema,
+  entityIconSchema,
   projectDateSchema,
   projectDescriptionSchema,
   projectNameSchema,
 } from "@/features/project/schemas";
-import { isEntityColor, isEntityIcon } from "@/lib/entity-icon";
+import { validationFailure } from "@/lib/action-helpers";
 import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
+import { idSchema } from "@/lib/validation";
 
-// Thin by architecture rule: validate, authorize, delegate, refresh. All
+// Thin by architecture rule: validate, authorize, delegate, revalidate. All
 // logic — including the atomic audit event — lives in the DAL.
 export async function createProjectAction(slug: string, values: unknown) {
   const parsed = createProjectSchema.safeParse(values);
   if (!parsed.success) {
-    const flattened = z.flattenError(parsed.error);
-    return {
-      error: "Check the highlighted fields.",
-      fieldErrors: flattened.fieldErrors,
-    };
+    return validationFailure(parsed.error);
   }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
@@ -49,7 +45,7 @@ export async function createProjectAction(slug: string, values: unknown) {
       color: parsed.data.color ?? null,
       targetDate: parsed.data.targetDate || null,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const, id: result.id };
   } catch (error) {
     return toActionError(error);
@@ -59,25 +55,21 @@ export async function createProjectAction(slug: string, values: unknown) {
 // Archive is update-grade, not delete-grade: the project drops out of every
 // list and picker, its issues keep their project link, and the direct URL
 // still resolves. The audit write is atomic with the mutation in the DAL.
-export async function archiveProjectAction(slug: string, projectId: string) {
+export async function archiveProjectAction(slug: string, projectId: unknown) {
+  const parsedId = idSchema.safeParse(projectId);
+  if (!parsedId.success) {
+    return { error: "Invalid project." };
+  }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       project: ["update"],
     });
-    const project = await getProjectById(workspace.id, projectId);
-    if (!project) {
-      return { error: "That project does not exist in this workspace." };
-    }
-    if (project.archivedAt) {
-      return { ok: true as const };
-    }
     await archiveProject({
       organizationId: workspace.id,
-      projectId: project.id,
+      projectId: parsedId.data,
       actorId: session.user.id,
-      name: project.name,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -86,25 +78,21 @@ export async function archiveProjectAction(slug: string, projectId: string) {
 
 // Restore is the same permission grade as archive — reversible actions
 // must not be gated harder than the action they reverse.
-export async function unarchiveProjectAction(slug: string, projectId: string) {
+export async function unarchiveProjectAction(slug: string, projectId: unknown) {
+  const parsedId = idSchema.safeParse(projectId);
+  if (!parsedId.success) {
+    return { error: "Invalid project." };
+  }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       project: ["update"],
     });
-    const project = await getProjectById(workspace.id, projectId);
-    if (!project) {
-      return { error: "That project does not exist in this workspace." };
-    }
-    if (!project.archivedAt) {
-      return { ok: true as const };
-    }
     await unarchiveProject({
       organizationId: workspace.id,
-      projectId: project.id,
+      projectId: parsedId.data,
       actorId: session.user.id,
-      name: project.name,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -112,19 +100,13 @@ export async function unarchiveProjectAction(slug: string, projectId: string) {
 }
 
 const updateProjectSchema = z.object({
-  projectId: z.string().min(1),
+  projectId: idSchema,
   name: projectNameSchema.optional(),
   description: projectDescriptionSchema.nullish(),
-  icon: z
-    .custom<string>((value) => typeof value === "string" && isEntityIcon(value))
-    .nullish(),
-  color: z
-    .custom<string>(
-      (value) => typeof value === "string" && isEntityColor(value),
-    )
-    .nullish(),
+  icon: entityIconSchema,
+  color: entityColorSchema,
   status: z.enum(PROJECT_STATUS_VALUES).optional(),
-  leadId: z.string().min(1).nullish(),
+  leadId: idSchema.nullish(),
   startDate: projectDateSchema.nullish(),
   targetDate: projectDateSchema.nullish(),
 });
@@ -145,24 +127,28 @@ export async function updateProjectAction(slug: string, values: unknown) {
       actorId: session.user.id,
       ...fields,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function deleteProjectAction(slug: string, projectId: string) {
+export async function deleteProjectAction(slug: string, projectId: unknown) {
+  const parsedId = idSchema.safeParse(projectId);
+  if (!parsedId.success) {
+    return { error: "Invalid project." };
+  }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       project: ["delete"],
     });
     await deleteProject({
       organizationId: workspace.id,
-      projectId,
+      projectId: parsedId.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -170,9 +156,9 @@ export async function deleteProjectAction(slug: string, projectId: string) {
 }
 
 const createUpdateSchema = z.object({
-  projectId: z.string().min(1),
+  projectId: idSchema,
   health: z.enum(["on_track", "at_risk", "off_track"]),
-  body: z.string().min(1),
+  body: z.string().trim().min(1).max(10000),
 });
 
 export async function createProjectUpdateAction(slug: string, values: unknown) {
@@ -191,7 +177,7 @@ export async function createProjectUpdateAction(slug: string, values: unknown) {
       health: parsed.data.health,
       body: parsed.data.body,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -200,18 +186,22 @@ export async function createProjectUpdateAction(slug: string, values: unknown) {
 
 export async function deleteProjectUpdateAction(
   slug: string,
-  projectUpdateId: string,
+  projectUpdateId: unknown,
 ) {
+  const parsedId = idSchema.safeParse(projectUpdateId);
+  if (!parsedId.success) {
+    return { error: "Invalid update." };
+  }
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       project: ["update"],
     });
     await deleteProjectUpdate({
       organizationId: workspace.id,
-      projectUpdateId,
+      projectUpdateId: parsedId.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);

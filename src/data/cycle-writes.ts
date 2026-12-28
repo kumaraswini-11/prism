@@ -1,13 +1,14 @@
 import "server-only";
 
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { and, asc, eq, sql } from "drizzle-orm";
 
+import { assertTeamInWorkspace, isUniqueViolation } from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { cycleDisplayName } from "@/data/cycle";
 import { DomainValidationError } from "@/data/errors";
 import { db } from "@/db";
 import { cycle, issue, teamSettings, workflowState } from "@/db/schema";
+import { isoDateSchema } from "@/lib/validation";
 
 // The write half of cycles — mutations, invariants, rollover. Reads and
 // display helpers live in ./cycle.ts; the split mirrors issue/issue-writes.
@@ -21,32 +22,6 @@ function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-async function assertTeamInWorkspace(organizationId: string, teamId: string) {
-  const rows = await db
-    .select({
-      teamId: teamSettings.teamId,
-      archivedAt: teamSettings.archivedAt,
-    })
-    .from(teamSettings)
-    .where(
-      and(
-        eq(teamSettings.organizationId, organizationId),
-        eq(teamSettings.teamId, teamId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0]) {
-    throw new DomainValidationError(
-      "That team does not belong to this workspace.",
-    );
-  }
-  if (rows[0].archivedAt) {
-    throw new DomainValidationError(
-      "That team is archived. Unarchive it before creating new work there.",
-    );
-  }
-}
-
 async function getTeamCycleRow(organizationId: string, cycleId: string) {
   const rows = await db
     .select()
@@ -58,8 +33,8 @@ async function getTeamCycleRow(organizationId: string, cycleId: string) {
 
 function assertValidDateRange(startsOn: string, endsOn: string) {
   if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(startsOn) ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)
+    !isoDateSchema.safeParse(startsOn).success ||
+    !isoDateSchema.safeParse(endsOn).success
   ) {
     throw new DomainValidationError("Cycle dates must be valid dates.");
   }
@@ -201,12 +176,7 @@ export async function activateCycle(
       }),
     ]);
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code?: string }).code === "23505"
-    ) {
+    if (isUniqueViolation(error)) {
       throw new DomainValidationError(
         "Another cycle is already active — complete it before activating the next one.",
       );
@@ -219,9 +189,11 @@ export async function activateCycle(
 // Completion — the correctness-critical write of the cycle system (spec 005)
 // ---------------------------------------------------------------------------
 //
-// One batched write, always: mark completed, create-or-reuse the next cycle,
-// move every unfinished issue, audit — all commit or nothing does. A partial
-// rollover is corrupted planning truth, so there is no other shape.
+// One atomic CTE statement: locks/transitions only when status = 'active'
+// (preventing concurrent double-completion), creates or reuses the next
+// cycle, moves EVERY unfinished issue by subquery (so concurrent assignments
+// cannot be stranded in a completed cycle), and writes a bounded audit row
+// (no unbounded movedIssueIds array in JSONB).
 
 export async function completeCycle(
   organizationId: string,
@@ -236,43 +208,15 @@ export async function completeCycle(
     throw new DomainValidationError("Only the active cycle can be completed.");
   }
 
-  // Unfinished = state category outside completed/canceled — keyed off the
-  // category, never the name (D2 discipline).
-  const terminalStates = await db
-    .select({ id: workflowState.id })
-    .from(workflowState)
-    .where(
-      and(
-        eq(workflowState.teamId, existing.teamId),
-        inArray(workflowState.category, ["completed", "canceled"]),
-      ),
-    );
-  const terminalIds = terminalStates.map((row) => row.id);
-
-  const unfinished = await db
-    .select({ id: issue.id })
-    .from(issue)
-    .where(
-      and(
-        eq(issue.cycleId, cycleId),
-        terminalIds.length > 0
-          ? notInArray(issue.stateId, terminalIds)
-          : undefined,
-      ),
-    );
-
-  // The rollover target: the earliest upcoming cycle, or one created from
-  // the team's cadence config — in the same batch. No cadence means
-  // completion is honestly blocked (spec 005 no-N+1 rule, pinned).
   const upcoming = await db
-    .select()
+    .select({ id: cycle.id })
     .from(cycle)
     .where(and(eq(cycle.teamId, existing.teamId), eq(cycle.status, "upcoming")))
     .orderBy(asc(cycle.startsOn))
     .limit(1);
 
   let nextCycleId: string;
-  const statements: BatchItem<"pg">[] = [];
+  let createNext: { startsOn: string; endsOn: string } | null = null;
 
   if (upcoming[0]) {
     nextCycleId = upcoming[0].id;
@@ -289,64 +233,111 @@ export async function completeCycle(
       );
     }
     nextCycleId = crypto.randomUUID();
-    // Contiguous cadence: the next cycle starts the day after this one
-    // ends, keeping the team's rhythm on schedule regardless of when the
-    // completion action actually fires.
-    const nextStartsOn = addDays(existing.endsOn, 1);
-    const nextEndsOn = addDays(nextStartsOn, cadence * 7 - 1);
-    statements.push(
-      db
-        .update(teamSettings)
-        .set({ lastCycleNumber: sql`${teamSettings.lastCycleNumber} + 1` })
-        .where(eq(teamSettings.teamId, existing.teamId))
-        .returning({ number: teamSettings.lastCycleNumber }),
-      db.insert(cycle).values({
-        id: nextCycleId,
-        organizationId,
-        teamId: existing.teamId,
-        number: sql`(SELECT last_cycle_number FROM team_settings WHERE team_id = ${existing.teamId})`,
-        startsOn: nextStartsOn,
-        endsOn: nextEndsOn,
-      }),
-    );
+    const startsOn = addDays(existing.endsOn, 1);
+    const endsOn = addDays(startsOn, cadence * 7 - 1);
+    createNext = { startsOn, endsOn };
   }
 
-  statements.push(
-    db.update(cycle).set({ status: "completed" }).where(eq(cycle.id, cycleId)),
-  );
+  const auditId = crypto.randomUUID();
 
-  if (unfinished.length > 0) {
-    statements.push(
-      db
-        .update(issue)
-        .set({ cycleId: nextCycleId })
-        .where(
-          and(
-            eq(issue.cycleId, cycleId),
-            inArray(
-              issue.id,
-              unfinished.map((row) => row.id),
-            ),
-          ),
+  // Conditional transition + rollover + audit execute atomically in one
+  // statement; if a concurrent request already completed this cycle, 0 rows
+  // transition, no next cycle is created, and no issues/audits are touched.
+  const result = createNext
+    ? await db.execute<{ moved_count: number; next_cycle_id: string }>(sql`
+        WITH completed AS (
+          UPDATE ${cycle}
+          SET status = 'completed', updated_at = now()
+          WHERE ${cycle.id} = ${cycleId}
+            AND ${cycle.organizationId} = ${organizationId}
+            AND ${cycle.status} = 'active'
+          RETURNING ${cycle.id}, ${cycle.teamId}
         ),
+        bumped AS (
+          UPDATE ${teamSettings}
+          SET last_cycle_number = last_cycle_number + 1, updated_at = now()
+          FROM completed
+          WHERE ${teamSettings.teamId} = completed.team_id
+          RETURNING ${teamSettings.lastCycleNumber} AS next_number, completed.team_id
+        ),
+        inserted_next AS (
+          INSERT INTO ${cycle} (id, organization_id, team_id, number, starts_on, ends_on, status)
+          SELECT ${nextCycleId}, ${organizationId}, bumped.team_id, bumped.next_number, ${createNext.startsOn}::date, ${createNext.endsOn}::date, 'upcoming'
+          FROM bumped
+          RETURNING id
+        ),
+        moved AS (
+          UPDATE ${issue}
+          SET cycle_id = (SELECT id FROM inserted_next), updated_at = now()
+          WHERE ${issue.cycleId} = ${cycleId}
+            AND ${issue.organizationId} = ${organizationId}
+            AND EXISTS (SELECT 1 FROM inserted_next)
+            AND NOT EXISTS (
+              SELECT 1 FROM ${workflowState} ws
+              WHERE ws.id = ${issue.stateId}
+                AND ws.team_id = ${issue.teamId}
+                AND ws.category IN ('completed', 'canceled')
+            )
+          RETURNING ${issue.id}
+        ),
+        audited AS (
+          INSERT INTO audit_event (id, organization_id, actor_id, actor_type, action, entity_type, entity_id, metadata)
+          SELECT ${auditId}, ${organizationId}, ${actorId}, 'user', 'cycle.completed', 'cycle', completed.id,
+                 jsonb_build_object(
+                   'movedIssueCount', (SELECT count(*)::int FROM moved),
+                   'nextCycleId', (SELECT id FROM inserted_next)
+                 )
+          FROM completed
+        )
+        SELECT (SELECT count(*)::int FROM moved) AS moved_count,
+               (SELECT id FROM inserted_next) AS next_cycle_id
+        FROM completed
+      `)
+    : await db.execute<{ moved_count: number; next_cycle_id: string }>(sql`
+        WITH completed AS (
+          UPDATE ${cycle}
+          SET status = 'completed', updated_at = now()
+          WHERE ${cycle.id} = ${cycleId}
+            AND ${cycle.organizationId} = ${organizationId}
+            AND ${cycle.status} = 'active'
+          RETURNING ${cycle.id}
+        ),
+        moved AS (
+          UPDATE ${issue}
+          SET cycle_id = ${nextCycleId}, updated_at = now()
+          WHERE ${issue.cycleId} = ${cycleId}
+            AND ${issue.organizationId} = ${organizationId}
+            AND EXISTS (SELECT 1 FROM completed)
+            AND NOT EXISTS (
+              SELECT 1 FROM ${workflowState} ws
+              WHERE ws.id = ${issue.stateId}
+                AND ws.team_id = ${issue.teamId}
+                AND ws.category IN ('completed', 'canceled')
+            )
+          RETURNING ${issue.id}
+        ),
+        audited AS (
+          INSERT INTO audit_event (id, organization_id, actor_id, actor_type, action, entity_type, entity_id, metadata)
+          SELECT ${auditId}, ${organizationId}, ${actorId}, 'user', 'cycle.completed', 'cycle', completed.id,
+                 jsonb_build_object(
+                   'movedIssueCount', (SELECT count(*)::int FROM moved),
+                   'nextCycleId', ${nextCycleId}
+                 )
+          FROM completed
+        )
+        SELECT (SELECT count(*)::int FROM moved) AS moved_count,
+               ${nextCycleId}::text AS next_cycle_id
+        FROM completed
+      `);
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new DomainValidationError(
+      "This cycle is no longer active — it may have already been completed.",
     );
   }
-
-  statements.push(
-    auditEventInsert({
-      organizationId,
-      actorId,
-      action: "cycle.completed",
-      entityType: "cycle",
-      entityId: cycleId,
-      metadata: {
-        movedIssueCount: unfinished.length,
-        movedIssueIds: unfinished.map((row) => row.id),
-        nextCycleId,
-      },
-    }),
-  );
-
-  await db.batch(statements as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
-  return { movedCount: unfinished.length, nextCycleId };
+  return {
+    movedCount: Number(row.moved_count),
+    nextCycleId: row.next_cycle_id,
+  };
 }

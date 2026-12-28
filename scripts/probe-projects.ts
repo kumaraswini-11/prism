@@ -140,10 +140,10 @@ async function main() {
   const updates = await getProjectUpdates(orgId, projectId);
   check(
     "updates newest-first",
-    at(updates, 0).body === "second probe update",
-    updates.map((u) => u.body),
+    at(updates.items, 0).body === "second probe update",
+    updates.items.map((u) => u.body),
   );
-  check("health marker carried", at(updates, 0).health === "at_risk");
+  check("health marker carried", at(updates.items, 0).health === "at_risk");
 
   // validation honesty: end before start rejected
   let rejected = false;

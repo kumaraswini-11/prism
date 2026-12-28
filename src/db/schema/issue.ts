@@ -127,10 +127,18 @@ export const issue = pgTable(
       table.teamId,
       table.stateId,
     ),
+    // Covering index for getTeamIssues SQL windowing sort per state.
+    index("issue_org_team_state_order_idx").on(
+      table.organizationId,
+      table.teamId,
+      table.stateId,
+      table.orderKey,
+      table.number,
+    ),
     index("issue_org_assignee_idx").on(table.organizationId, table.assigneeId),
     index("issue_org_project_idx").on(table.organizationId, table.projectId),
     index("issue_org_cycle_idx").on(table.organizationId, table.cycleId),
-    index("issue_parent_idx").on(table.parentId),
+    index("issue_org_parent_idx").on(table.organizationId, table.parentId),
   ],
 );
 

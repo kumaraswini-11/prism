@@ -12,7 +12,9 @@ import {
   profileSchema,
   reauthenticateSchema,
 } from "@/features/settings/schemas";
+import { validationFailure } from "@/lib/action-helpers";
 import { auth } from "@/lib/auth";
+import { idSchema } from "@/lib/validation";
 
 export async function updateProfileAction(values: unknown) {
   const parsed = profileSchema.safeParse(values);
@@ -39,10 +41,7 @@ export async function updateProfileAction(values: unknown) {
 export async function changePasswordAction(values: unknown) {
   const parsed = changePasswordSchema.safeParse(values);
   if (!parsed.success) {
-    return {
-      error: "Enter a valid password change.",
-      fieldErrors: parsed.error.flatten().fieldErrors,
-    };
+    return validationFailure(parsed.error, "Enter a valid password change.");
   }
   try {
     const session = await requireSession();
@@ -106,13 +105,14 @@ export async function reauthenticateAccountAction(values: unknown) {
   }
 }
 
-export async function revokeSessionAction(sessionId: string) {
-  if (!sessionId) return { error: "Missing session." };
+export async function revokeSessionAction(sessionId: unknown) {
+  const parsedId = idSchema.safeParse(sessionId);
+  if (!parsedId.success) return { error: "Missing session." };
   try {
     const session = await requireSession();
     const requestHeaders = await headers();
     const sessions = await auth.api.listSessions({ headers: requestHeaders });
-    const target = sessions.find((row) => row.id === sessionId);
+    const target = sessions.find((row) => row.id === parsedId.data);
     if (!target || target.token === session.session.token) {
       return { error: "That session is not available to revoke." };
     }
@@ -124,7 +124,7 @@ export async function revokeSessionAction(sessionId: string) {
       actorId: session.user.id,
       action: "account.session_revoked",
       entityType: "session",
-      entityId: sessionId,
+      entityId: parsedId.data,
     });
     refresh();
     return { ok: true as const };

@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
@@ -28,7 +28,11 @@ import {
   workflowStateSchema,
 } from "@/features/settings/schemas";
 import { auth } from "@/lib/auth";
-import { isEntityColor, isEntityIcon } from "@/lib/entity-icon";
+import {
+  entityColorSchema,
+  entityIconSchema,
+  idSchema,
+} from "@/lib/validation";
 
 async function teamPermission(slug: string, action: "update" | "delete") {
   return requireWorkspacePermission(slug, { team: [action] });
@@ -46,7 +50,7 @@ export async function renameTeamAction(slug: string, values: unknown) {
         data: { name: parsed.data.name, organizationId: workspace.id },
       },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -56,15 +60,9 @@ export async function renameTeamAction(slug: string, values: unknown) {
 // Vocabulary-validated server-side, not just in the client form — a crafted
 // payload can never store an off-vocabulary name.
 const teamIdentitySchema = z.object({
-  teamId: z.string().min(1),
-  icon: z
-    .custom<string>((value) => typeof value === "string" && isEntityIcon(value))
-    .nullish(),
-  color: z
-    .custom<string>(
-      (value) => typeof value === "string" && isEntityColor(value),
-    )
-    .nullish(),
+  teamId: idSchema,
+  icon: entityIconSchema,
+  color: entityColorSchema,
 });
 
 export async function updateTeamIdentityAction(slug: string, values: unknown) {
@@ -79,7 +77,7 @@ export async function updateTeamIdentityAction(slug: string, values: unknown) {
       icon: parsed.data.icon ?? null,
       color: parsed.data.color ?? null,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -97,7 +95,7 @@ export async function updateTeamKeyAction(slug: string, values: unknown) {
       actorId: session.user.id,
       ...parsed.data,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -106,18 +104,23 @@ export async function updateTeamKeyAction(slug: string, values: unknown) {
 
 export async function setTeamArchivedAction(
   slug: string,
-  teamId: string,
-  archived: boolean,
+  teamId: unknown,
+  archived: unknown,
 ) {
+  const parsedId = idSchema.safeParse(teamId);
+  const parsedArchived = z.boolean().safeParse(archived);
+  if (!parsedId.success || !parsedArchived.success) {
+    return { error: "Invalid team archive request." };
+  }
   try {
     const { workspace, session } = await teamPermission(slug, "update");
     await setTeamArchived({
       organizationId: workspace.id,
-      teamId,
-      archived,
+      teamId: parsedId.data,
+      archived: parsedArchived.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -136,21 +139,24 @@ export async function updateTeamCadenceAction(slug: string, values: unknown) {
         parsed.data.cadenceWeeks === 0 ? null : parsed.data.cadenceWeeks,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
   }
 }
 
-export async function deleteTeamAction(slug: string, teamId: string) {
+export async function deleteTeamAction(slug: string, teamId: unknown) {
+  const parsedId = idSchema.safeParse(teamId);
+  if (!parsedId.success) return { error: "Invalid team." };
+  const validTeamId = parsedId.data;
   try {
     const { workspace, session } = await teamPermission(slug, "delete");
     // The plugin refuses to remove the session's active team because it does
     // not retire that pointer itself. Clear it first so the invariant the
     // plugin protects stays true; permission, last-team, and issue-count
     // checks still run plugin-side afterward.
-    const wasActiveTeam = session.session.activeTeamId === teamId;
+    const wasActiveTeam = session.session.activeTeamId === validTeamId;
     if (wasActiveTeam) {
       await auth.api.setActiveTeam({
         headers: await headers(),
@@ -160,18 +166,14 @@ export async function deleteTeamAction(slug: string, teamId: string) {
     try {
       await auth.api.removeTeam({
         headers: await headers(),
-        body: { teamId, organizationId: workspace.id },
+        body: { teamId: validTeamId, organizationId: workspace.id },
       });
     } catch (error) {
       if (wasActiveTeam) {
-        // Deletion failed before the team went away in the expected cases
-        // (last team / issue guard), so don't leave session state mutated as
-        // collateral damage. Restoration is best-effort: if the failure was
-        // mid-delete there is nothing truthful left to restore.
         try {
           await auth.api.setActiveTeam({
             headers: await headers(),
-            body: { teamId },
+            body: { teamId: validTeamId },
           });
         } catch {
           // Original error remains the honest one.
@@ -179,7 +181,7 @@ export async function deleteTeamAction(slug: string, teamId: string) {
       }
       throw error;
     }
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -214,7 +216,7 @@ export async function addTeamMemberAction(slug: string, values: unknown) {
         ...auditContext,
       },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -249,7 +251,7 @@ export async function removeTeamMemberAction(slug: string, values: unknown) {
         ...auditContext,
       },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -274,7 +276,7 @@ export async function saveWorkflowStateAction(slug: string, values: unknown) {
     } else {
       await createWorkflowState({ ...input, category: parsed.data.category });
     }
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -283,18 +285,23 @@ export async function saveWorkflowStateAction(slug: string, values: unknown) {
 
 export async function setDefaultWorkflowStateAction(
   slug: string,
-  teamId: string,
-  stateId: string,
+  teamId: unknown,
+  stateId: unknown,
 ) {
+  const parsedTeamId = idSchema.safeParse(teamId);
+  const parsedStateId = idSchema.safeParse(stateId);
+  if (!parsedTeamId.success || !parsedStateId.success) {
+    return { error: "Invalid workflow state." };
+  }
   try {
     const { workspace, session } = await teamPermission(slug, "update");
     await setDefaultWorkflowState({
       organizationId: workspace.id,
-      teamId,
-      stateId,
+      teamId: parsedTeamId.data,
+      stateId: parsedStateId.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -303,22 +310,26 @@ export async function setDefaultWorkflowStateAction(
 
 export async function moveWorkflowStateAction(
   slug: string,
-  teamId: string,
-  stateId: string,
+  teamId: unknown,
+  stateId: unknown,
   direction: unknown,
 ) {
+  const parsedTeamId = idSchema.safeParse(teamId);
+  const parsedStateId = idSchema.safeParse(stateId);
   const parsed = z.enum(["up", "down"]).safeParse(direction);
-  if (!parsed.success) return { error: "Invalid move direction." };
+  if (!parsedTeamId.success || !parsedStateId.success || !parsed.success) {
+    return { error: "Invalid move direction." };
+  }
   try {
     const { workspace, session } = await teamPermission(slug, "update");
     await moveWorkflowState({
       organizationId: workspace.id,
-      teamId,
-      stateId,
+      teamId: parsedTeamId.data,
+      stateId: parsedStateId.data,
       direction: parsed.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -327,18 +338,23 @@ export async function moveWorkflowStateAction(
 
 export async function deleteWorkflowStateAction(
   slug: string,
-  teamId: string,
-  stateId: string,
+  teamId: unknown,
+  stateId: unknown,
 ) {
+  const parsedTeamId = idSchema.safeParse(teamId);
+  const parsedStateId = idSchema.safeParse(stateId);
+  if (!parsedTeamId.success || !parsedStateId.success) {
+    return { error: "Invalid workflow state." };
+  }
   try {
     const { workspace, session } = await teamPermission(slug, "update");
     await deleteWorkflowState({
       organizationId: workspace.id,
-      teamId,
-      stateId,
+      teamId: parsedTeamId.data,
+      stateId: parsedStateId.data,
       actorId: session.user.id,
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);

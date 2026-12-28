@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, ne } from "drizzle-orm";
 
+import { isUniqueViolation } from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
 import { db } from "@/db";
@@ -25,14 +26,6 @@ async function getTeamSettingsRow(organizationId: string, teamId: string) {
     );
   }
   return rows[0];
-}
-
-function uniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
 }
 
 // Key renames are safe by design (D1): ENG-123 is computed at read time,
@@ -86,7 +79,7 @@ export async function updateTeamKey(input: {
       }),
     ]);
   } catch (error) {
-    if (uniqueViolation(error)) {
+    if (isUniqueViolation(error)) {
       throw new DomainValidationError(
         "Another team in this workspace already uses that key.",
       );

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { isAPIError } from "better-auth/api";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import type { Route } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -10,7 +10,7 @@ import { cache } from "react";
 import { requireSession } from "@/data/auth";
 import { DomainValidationError, PermissionDeniedError } from "@/data/errors";
 import { db } from "@/db";
-import { member, user } from "@/db/schema";
+import { invitation, member, user } from "@/db/schema";
 
 export { DomainValidationError, PermissionDeniedError };
 
@@ -75,24 +75,55 @@ export const getUserWorkspaces = cache(async () => {
     return await auth.api.listOrganizations({
       headers: await headers(),
     });
-  } catch {
-    return [];
+  } catch (error) {
+    // Only treat client-class auth errors (e.g., signed out) as empty.
+    // Server-class failures must propagate so error boundaries show a
+    // retryable failure instead of falsely sending users to /onboarding.
+    if (isAPIError(error) && error.statusCode < 500) {
+      return [];
+    }
+    throw error;
   }
 });
 
 export async function getWorkspaceDestination(): Promise<Route> {
-  try {
-    const organizations = await auth.api.listOrganizations({
-      headers: await headers(),
-    });
-    const first = organizations[0];
-    // The dynamic workspace route makes `/${string}` a valid Route under
-    // typedRoutes — the cast is the documented narrowing, not a dodge.
-    return first ? (`/${first.slug}` as Route) : "/onboarding";
-  } catch {
-    return "/onboarding";
+  const organizations = await getUserWorkspaces();
+  const first = organizations[0];
+  // The dynamic workspace route makes `/${string}` a valid Route under
+  // typedRoutes — the cast is the documented narrowing, not a dodge.
+  return first ? (`/${first.slug}` as Route) : "/onboarding";
+}
+
+// Confirms a pending invitation belongs to this workspace before delegating
+// to plugin endpoints that only accept invitationId.
+export async function assertPendingInvitationInWorkspace(
+  organizationId: string,
+  invitationId: string,
+) {
+  const rows = await db
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.id, invitationId),
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.status, "pending"),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError("That pending invitation does not exist.");
   }
 }
+
+// Accurate workspace member count without getFullOrganization's member cap.
+export const countWorkspaceMembers = cache(async (organizationId: string) => {
+  const rows = await db
+    .select({ value: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId));
+  return rows[0]?.value ?? 0;
+});
 
 // Team reads live in data/team.ts — moved when team_settings gave teams
 // their domain half.

@@ -11,6 +11,13 @@ import { env } from "@/env";
 // of failing, which is honest: nothing pretends to have been sent.
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
+// Redact recipient PII before emitting log lines.
+function redactEmail(address: string): string {
+  const at = address.indexOf("@");
+  if (at === -1) return "[redacted]";
+  return `***@${address.slice(at + 1)}`;
+}
+
 export async function sendEmail({
   to,
   subject,
@@ -21,11 +28,19 @@ export async function sendEmail({
   react: ReactElement;
 }) {
   if (!resend) {
-    const { render } = await import("react-email");
-    const html = await render(react);
-    console.info(
-      `[email] RESEND_API_KEY not set — rendered instead of sending.\n` +
-        `  to: ${to}\n  subject: ${subject}\n  html length: ${html.length}`,
+    // Only pull in react-email's HTML renderer during local development so
+    // Turbopack never traces prettier/dev tooling into production bundles.
+    if (env.NODE_ENV === "development") {
+      const { render } = await import("react-email");
+      const html = await render(react);
+      console.info(
+        `[email] RESEND_API_KEY not set — rendered instead of sending.\n` +
+          `  to: ${redactEmail(to)}\n  subject: ${subject}\n  html length: ${html.length}`,
+      );
+      return;
+    }
+    console.warn(
+      `[email] RESEND_API_KEY not set — skipped "${subject}" to ${redactEmail(to)}.`,
     );
     return;
   }
@@ -34,15 +49,18 @@ export async function sendEmail({
   // domain's allowlist, bad key) must be visible server-side; sending stays
   // fire-and-forget because the triggering record (invitation, reset token)
   // is valid regardless of delivery.
-  const { error } = await resend.emails.send({
-    from: env.EMAIL_FROM,
-    to,
-    subject,
-    react,
-  });
+  const { error } = await resend.emails.send(
+    {
+      from: env.EMAIL_FROM,
+      to,
+      subject,
+      react,
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
   if (error) {
     console.error(
-      `[email] Resend rejected "${subject}" to ${to}: ${error.name} — ${error.message}`,
+      `[email] Resend rejected "${subject}" to ${redactEmail(to)}: ${error.name} — ${error.message}`,
     );
   }
 }

@@ -33,9 +33,13 @@ async function SecuritySettings({
 }: {
   searchParams: AccountSearchParams;
 }) {
-  const [from, session, methods, sessionState] = await Promise.all([
+  // Enforce session before invoking authenticated Better Auth APIs so
+  // signed-out requests redirect cleanly instead of throwing 401.
+  const [from, session] = await Promise.all([
     readAccountFrom(searchParams),
     requireSession(),
+  ]);
+  const [methods, sessionState] = await Promise.all([
     getAccountAuthMethods(),
     getAccountSessions(),
   ]);
@@ -88,7 +92,10 @@ async function SecuritySettings({
           {sessionState.status === "ready" ? (
             <SessionControls
               sessions={sessionState.sessions.map((row) => ({
-                ...row,
+                id: row.id,
+                userAgent: row.userAgent,
+                ipAddress: row.ipAddress,
+                createdAt: row.createdAt,
                 isCurrent: row.token === session.session.token,
               }))}
             />

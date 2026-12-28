@@ -3,10 +3,11 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
 
+import { assertTeamInWorkspace } from "@/data/_guards";
+import { auditEventInsert } from "@/data/audit";
+import { DomainValidationError } from "@/data/errors";
 import { db } from "@/db";
 import { savedView } from "@/db/schema";
-
-import { auditEventInsert } from "./audit";
 
 // Team-scoped reads need no organization filter beyond anchoring — but the
 // writes verify org ownership because the org+team pair is the tenancy
@@ -39,6 +40,7 @@ export async function createSavedView({
   name: string;
   query: string;
 }) {
+  await assertTeamInWorkspace(organizationId, teamId, { allowArchived: true });
   const id = crypto.randomUUID();
   await db.batch([
     db.insert(savedView).values({
@@ -80,10 +82,17 @@ export async function deleteSavedView({
       ),
     );
   if (!view) {
-    throw new Error("View not found in this workspace.");
+    throw new DomainValidationError("View not found in this workspace.");
   }
   await db.batch([
-    db.delete(savedView).where(eq(savedView.id, viewId)),
+    db
+      .delete(savedView)
+      .where(
+        and(
+          eq(savedView.id, viewId),
+          eq(savedView.organizationId, organizationId),
+        ),
+      ),
     auditEventInsert({
       organizationId,
       actorId,

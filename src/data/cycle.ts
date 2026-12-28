@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 
+import { sliceWindow } from "@/data/_guards";
 import { db } from "@/db";
 import { cycle, issue, team, teamSettings, workflowState } from "@/db/schema";
 import { todayIso } from "@/lib/date";
@@ -16,7 +17,7 @@ import { todayIso } from "@/lib/date";
 // them as UTC-midnight strings, never local time.
 
 export const getTeamCycles = cache(
-  async (organizationId: string, teamId: string) => {
+  async (organizationId: string, teamId: string, limit = 100) => {
     const rows = await db
       .select({
         id: cycle.id,
@@ -31,8 +32,9 @@ export const getTeamCycles = cache(
       .where(
         and(eq(cycle.organizationId, organizationId), eq(cycle.teamId, teamId)),
       )
-      .orderBy(desc(cycle.number));
-    return rows;
+      .orderBy(desc(cycle.number))
+      .limit(limit + 1);
+    return sliceWindow(rows, limit);
   },
 );
 

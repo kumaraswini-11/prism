@@ -3,6 +3,7 @@ import {
   parseAsArrayOf,
   parseAsInteger,
   parseAsString,
+  parseAsStringLiteral,
 } from "nuqs/server";
 
 // THE URL filter contract — spec 004, Movement 1 lock. One namespace, one
@@ -23,7 +24,7 @@ export const filterParsers = {
   priority: parseAsArrayOf(parseAsInteger),
   project: parseAsString,
   cycle: parseAsString,
-  display: parseAsString,
+  display: parseAsStringLiteral(["list", "board"]),
 };
 
 export const serializeFilters = createSerializer(filterParsers);
@@ -35,7 +36,7 @@ export type IssueFilters = {
   priority: number[] | null;
   project: string | null;
   cycle: string | null;
-  display: string | null;
+  display: "list" | "board" | null;
 };
 
 // Server-side: raw searchParams values (string | string[] | undefined)

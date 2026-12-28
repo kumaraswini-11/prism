@@ -1,10 +1,12 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 
 import { writeAuditEventSafely } from "@/data/audit";
 import {
+  assertPendingInvitationInWorkspace,
+  getPendingInvitations,
   getWorkspaceMembers,
   requireWorkspacePermission,
   toActionError,
@@ -14,6 +16,7 @@ import {
   resendInvitationSchema,
 } from "@/features/settings/schemas";
 import { auth } from "@/lib/auth";
+import { idSchema } from "@/lib/validation";
 
 export async function updateMemberRoleAction(slug: string, values: unknown) {
   const parsed = memberRoleSchema.safeParse(values);
@@ -43,7 +46,7 @@ export async function updateMemberRoleAction(slug: string, values: unknown) {
       entityId: parsed.data.memberId,
       metadata: { from: previousRole, to: parsed.data.role },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -52,22 +55,23 @@ export async function updateMemberRoleAction(slug: string, values: unknown) {
 
 export async function removeMemberAction(
   slug: string,
-  memberIdOrEmail: string,
+  memberIdOrEmail: unknown,
 ) {
-  if (!memberIdOrEmail) return { error: "Missing member." };
+  const parsedId = idSchema.safeParse(memberIdOrEmail);
+  if (!parsedId.success) return { error: "Missing member." };
   try {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       member: ["delete"],
     });
     const members = await getWorkspaceMembers(workspace.id);
     const target = members.find(
-      (row) => row.id === memberIdOrEmail || row.email === memberIdOrEmail,
+      (row) => row.id === parsedId.data || row.email === parsedId.data,
     );
     if (!target)
       return { error: "That member does not belong to this workspace." };
     await auth.api.removeMember({
       headers: await headers(),
-      body: { memberIdOrEmail, organizationId: workspace.id },
+      body: { memberIdOrEmail: target.id, organizationId: workspace.id },
     });
     await writeAuditEventSafely({
       organizationId: workspace.id,
@@ -75,9 +79,9 @@ export async function removeMemberAction(
       action: "member.removed",
       entityType: "member",
       entityId: target.id,
-      metadata: { userName: target.name, email: target.email },
+      metadata: { userName: target.name },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -86,16 +90,20 @@ export async function removeMemberAction(
 
 export async function cancelInvitationAction(
   slug: string,
-  invitationId: string,
+  invitationId: unknown,
 ) {
-  if (!invitationId) return { error: "Missing invitation." };
+  const parsedId = idSchema.safeParse(invitationId);
+  if (!parsedId.success) return { error: "Missing invitation." };
   try {
-    await requireWorkspacePermission(slug, { invitation: ["cancel"] });
+    const { workspace } = await requireWorkspacePermission(slug, {
+      invitation: ["cancel"],
+    });
+    await assertPendingInvitationInWorkspace(workspace.id, parsedId.data);
     await auth.api.cancelInvitation({
       headers: await headers(),
-      body: { invitationId },
+      body: { invitationId: parsedId.data },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
@@ -104,6 +112,8 @@ export async function cancelInvitationAction(
 
 // Resend is deliberately createInvitation + resend:true — better-auth 1.7.x
 // has no dedicated resend endpoint (spec 005 dist-verified fact).
+// Always re-resolve the pending invitation from DB so client input can never
+// spoof the audited invitationId, email, or role.
 export async function resendInvitationAction(slug: string, values: unknown) {
   const parsed = resendInvitationSchema.safeParse(values);
   if (!parsed.success) return { error: "Missing invitation details." };
@@ -111,27 +121,32 @@ export async function resendInvitationAction(slug: string, values: unknown) {
     const { workspace, session } = await requireWorkspacePermission(slug, {
       invitation: ["create"],
     });
+    const invitations = await getPendingInvitations(workspace.id);
+    const existing = invitations.find(
+      (row) => row.id === parsed.data.invitationId && row.status === "pending",
+    );
+    if (!existing) {
+      return { error: "That pending invitation does not exist." };
+    }
+    const role = existing.role === "admin" ? "admin" : "member";
     await auth.api.createInvitation({
       headers: await headers(),
       body: {
-        email: parsed.data.email,
-        role: parsed.data.role,
+        email: existing.email,
+        role,
         organizationId: workspace.id,
         resend: true,
       },
     });
-    // The plugin's resend branch reuses the invitation and sends mail without
-    // firing afterCreateInvitation (verified in dist), so the membership audit
-    // event lives here rather than in organizationHooks.
     await writeAuditEventSafely({
       organizationId: workspace.id,
       actorId: session.user.id,
       action: "member.invitation_resent",
       entityType: "invitation",
-      entityId: parsed.data.invitationId,
-      metadata: { email: parsed.data.email, role: parsed.data.role },
+      entityId: existing.id,
+      metadata: { role },
     });
-    refresh();
+    revalidatePath(`/${workspace.slug}`, "layout");
     return { ok: true as const };
   } catch (error) {
     return toActionError(error);
