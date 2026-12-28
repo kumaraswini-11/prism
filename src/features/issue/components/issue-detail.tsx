@@ -1,7 +1,7 @@
 "use client";
 
-import { formatDistanceToNow } from "date-fns";
 import { Trash2 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState, useTransition } from "react";
@@ -124,6 +124,14 @@ export function IssueDetail({
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
+    setTitle(issue.title);
+  }, [issue.title]);
+
+  useEffect(() => {
+    setDescription(issue.description ?? "");
+  }, [issue.description]);
+
+  useEffect(() => {
     setDueDateInput(issue.dueDate ?? "");
   }, [issue.dueDate]);
 
@@ -187,7 +195,7 @@ export function IssueDetail({
         setConfirmOpen(false);
         return;
       }
-      router.push(`/${workspaceSlug}` as import("next").Route);
+      router.push(`/${workspaceSlug}` as Route);
     });
   }
 
@@ -316,7 +324,7 @@ export function IssueDetail({
                     <GenericAvatar
                       name={member.name}
                       src={member.image ?? undefined}
-                      className="size-4"
+                      size="xs"
                     />
                     {member.name}
                   </span>
@@ -351,12 +359,15 @@ export function IssueDetail({
             className="h-8"
             value={dueDateInput}
             disabled={isPending}
-            onChange={(event) => {
-              const value = event.target.value;
-              setDueDateInput(value);
-              if (value !== (issue.dueDate ?? "")) {
-                update({ dueDate: value || null });
+            onChange={(event) => setDueDateInput(event.target.value)}
+            onBlur={() => {
+              const normalized = dueDateInput.trim();
+              if (normalized === (issue.dueDate ?? "")) return;
+              if (normalized && !/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+                setDueDateInput(issue.dueDate ?? "");
+                return;
               }
+              update({ dueDate: normalized || null });
             }}
           />
         </PropertyRow>
@@ -365,7 +376,7 @@ export function IssueDetail({
           <PropertyRow label="Parent">
             <Link
               href={
-                `/${workspaceSlug}/issues/${parent.teamKey}-${parent.number}` as import("next").Route
+                `/${workspaceSlug}/issues/${parent.teamKey}-${parent.number}` as Route
               }
               className="inline-flex items-center gap-1.5 truncate text-sm hover:underline"
             >
@@ -498,10 +509,4 @@ export function IssueDetail({
       </aside>
     </div>
   );
-}
-
-// Kept for the timeline's relative timestamps — one import site for the
-// formatting decision.
-export function relativeTime(date: Date): string {
-  return formatDistanceToNow(date, { addSuffix: true });
 }

@@ -57,10 +57,10 @@ export function HeaderBreadcrumb({
   }
 
   function humanize(segment: string) {
-    // Issue identifiers (BVI-123) are not slugs — the hyphen is the
+    // Issue identifiers (BVI-123, ENG2-45) are not slugs — the hyphen is the
     // canonical format, and title-casing them would invent spaces that
     // the identifier does not have.
-    if (/^[A-Z]+-\d+$/.test(segment)) {
+    if (/^[A-Z][A-Z0-9]{0,6}-\d+$/.test(segment)) {
       return segment;
     }
     return segment

@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Button } from "@/components/shadcn-ui/button";
@@ -20,6 +21,10 @@ import {
   LabelFormDialog,
   LabelSettingsRow,
 } from "@/features/settings/components/label-management";
+
+export const metadata: Metadata = {
+  title: "Labels",
+};
 
 async function LabelsSettings({
   params,

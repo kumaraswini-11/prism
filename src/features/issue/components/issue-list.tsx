@@ -1,14 +1,18 @@
 import { Inbox, ListFilter } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
 import { GenericAvatar } from "@/components/generic-avatar";
 import type { getTeamIssues } from "@/data/issue";
-import { CATEGORY_ORDER } from "@/data/workflow";
 import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { LabelBadge } from "@/features/label/components/label-badge";
 import { formatDateShort } from "@/lib/date";
+import {
+  WORKFLOW_CATEGORY_ORDER,
+  type WorkflowCategory,
+} from "@/lib/workflow-categories";
 
 export type IssueRow = Awaited<
   ReturnType<typeof getTeamIssues>
@@ -32,7 +36,7 @@ export function IssueListRow({
   return (
     <li>
       <Link
-        href={href as import("next").Route}
+        href={href as Route}
         className="flex h-9 items-center gap-2.5 border-b px-3 text-sm transition-colors hover:bg-accent/50"
       >
         <PriorityIcon priority={issue.priority} />
@@ -62,7 +66,7 @@ export function IssueListRow({
             <GenericAvatar
               name={issue.assigneeName ?? "?"}
               src={issue.assigneeImage ?? undefined}
-              className="size-5"
+              size="xs"
             />
           ) : null}
         </span>
@@ -121,8 +125,10 @@ export function IssueList({
   }
   const groups = [...byState.entries()].sort(
     (a, b) =>
-      (CATEGORY_ORDER.indexOf(a[1].category as never) + 1 || 99) -
-      (CATEGORY_ORDER.indexOf(b[1].category as never) + 1 || 99),
+      (WORKFLOW_CATEGORY_ORDER.indexOf(a[1].category as WorkflowCategory) + 1 ||
+        99) -
+      (WORKFLOW_CATEGORY_ORDER.indexOf(b[1].category as WorkflowCategory) + 1 ||
+        99),
   );
 
   return (
@@ -145,7 +151,7 @@ export function IssueList({
                 key={issue.id}
                 issue={issue}
                 href={
-                  `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}` as import("next").Route
+                  `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}` as Route
                 }
               />
             ))}

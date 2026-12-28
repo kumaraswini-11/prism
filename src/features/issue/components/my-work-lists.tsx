@@ -20,9 +20,11 @@ function rowHref(workspaceSlug: string, issue: IssueRow) {
 
 export function MyWorkAssignedList({
   issues,
+  hasMore = false,
   workspaceSlug,
 }: {
   issues: IssueRow[];
+  hasMore?: boolean;
   workspaceSlug: string;
 }) {
   if (issues.length === 0) {
@@ -81,6 +83,12 @@ export function MyWorkAssignedList({
           </ul>
         </section>
       ))}
+      {hasMore ? (
+        <p className="px-3 text-xs text-muted-foreground">
+          Showing the first {issues.length} highest-priority open issues —
+          filter or search inside teams to see older assigned work.
+        </p>
+      ) : null}
     </div>
   );
 }

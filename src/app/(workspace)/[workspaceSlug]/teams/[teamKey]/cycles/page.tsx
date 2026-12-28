@@ -1,4 +1,5 @@
 import { Repeat } from "lucide-react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -22,6 +23,10 @@ import {
 } from "@/features/cycle/components/cycle-list";
 import { NewCycleDialog } from "@/features/cycle/components/new-cycle-dialog";
 
+export const metadata: Metadata = {
+  title: "Cycles",
+};
+
 async function TeamCyclesContent({
   params,
 }: {
@@ -33,13 +38,14 @@ async function TeamCyclesContent({
   if (!team) {
     notFound();
   }
-  const [cycles, progress, canManage] = await Promise.all([
+  const [cycles, progress, canCreate, canManage] = await Promise.all([
     getTeamCycles(workspace.id, team.id),
     getTeamCycleProgress(workspace.id, team.id),
+    hasWorkspacePermission(workspace.id, "cycle", "create"),
     hasWorkspacePermission(workspace.id, "cycle", "update"),
   ]);
 
-  const rows: CycleRow[] = cycles.map((c) => ({
+  const rows: CycleRow[] = cycles.items.map((c) => ({
     id: c.id,
     number: c.number,
     name: c.name,
@@ -62,7 +68,9 @@ async function TeamCyclesContent({
             activate and complete cycles explicitly.
           </p>
         </div>
-        <NewCycleDialog workspaceSlug={workspaceSlug} teamId={team.id} />
+        {canCreate ? (
+          <NewCycleDialog workspaceSlug={workspaceSlug} teamId={team.id} />
+        ) : null}
       </header>
       {rows.length === 0 ? (
         <EmptyState
@@ -70,16 +78,25 @@ async function TeamCyclesContent({
           title="No cycles yet"
           description="Cycles are how the team commits to timeboxed work. Create the first one — it stays upcoming until you activate it."
           action={
-            <NewCycleDialog workspaceSlug={workspaceSlug} teamId={team.id} />
+            canCreate ? (
+              <NewCycleDialog workspaceSlug={workspaceSlug} teamId={team.id} />
+            ) : undefined
           }
         />
       ) : (
-        <CycleList
-          workspaceSlug={workspaceSlug}
-          teamKey={team.key}
-          cycles={rows}
-          canManage={canManage}
-        />
+        <>
+          <CycleList
+            workspaceSlug={workspaceSlug}
+            teamKey={team.key}
+            cycles={rows}
+            canManage={canManage}
+          />
+          {cycles.hasMore ? (
+            <p className="text-xs text-muted-foreground">
+              Showing the {cycles.items.length} most recent cycles.
+            </p>
+          ) : null}
+        </>
       )}
     </div>
   );

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 
 import { CreateWorkspaceForm } from "@/features/workspace/components/create-workspace-form";
-import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: `Create your workspace — ${site.name}`,
+  title: "Create your workspace",
 };
 
 export default function OnboardingPage() {

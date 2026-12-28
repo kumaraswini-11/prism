@@ -31,13 +31,12 @@ type TeamMember = {
   teamId: string;
   userId: string;
   name: string;
-  email: string;
+  email: string | null;
   image: string | null;
 };
 type WorkspaceMember = {
   userId: string;
   name: string;
-  email: string;
   image: string | null;
 };
 
@@ -121,7 +120,9 @@ export function TeamMembershipManager({
               </ItemMedia>
               <ItemContent>
                 <ItemTitle>{member.name}</ItemTitle>
-                <ItemDescription>{member.email}</ItemDescription>
+                {member.email ? (
+                  <ItemDescription>{member.email}</ItemDescription>
+                ) : null}
               </ItemContent>
               {canRemove ? (
                 <ItemActions>
@@ -134,11 +135,13 @@ export function TeamMembershipManager({
                     label="Remove"
                     confirmLabel="Confirm remove"
                     onConfirm={() =>
-                      run(() =>
-                        removeTeamMemberAction(slug, {
-                          teamId,
-                          userId: member.userId,
-                        }),
+                      run(
+                        () =>
+                          removeTeamMemberAction(slug, {
+                            teamId,
+                            userId: member.userId,
+                          }),
+                        () => setConfirmingUserId(null),
                       )
                     }
                   />

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -31,6 +32,10 @@ import {
   type TimelineEvent,
 } from "@/features/issue/components/issue-timeline";
 import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
+
+export const metadata: Metadata = {
+  title: "Issue",
+};
 
 async function IssueDetailContent({
   params,
@@ -83,7 +88,7 @@ async function IssueDetailContent({
           createdAt: event.createdAt,
         }),
       ),
-    ...comments.map(
+    ...comments.items.map(
       (comment): TimelineComment => ({
         kind: "comment",
         id: comment.id,
@@ -199,14 +204,20 @@ async function IssueDetailContent({
             triggerLabel="Add sub-issue"
           />
         </div>
-        {subIssues.length > 0 ? (
-          <IssueList issues={subIssues} workspaceSlug={workspaceSlug} />
+        {subIssues.items.length > 0 ? (
+          <IssueList issues={subIssues.items} workspaceSlug={workspaceSlug} />
+        ) : null}
+        {subIssues.hasMore ? (
+          <p className="px-3 pt-2 text-xs text-muted-foreground">
+            Showing the first {subIssues.items.length} sub-issues.
+          </p>
         ) : null}
       </section>
       <IssueTimeline
         workspaceSlug={workspaceSlug}
         issueId={issue.id}
         entries={entries}
+        hasMoreComments={comments.hasMore}
         currentUserId={session.user.id}
       />
     </div>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -26,6 +27,10 @@ import { DeleteProjectButton } from "@/features/project/components/delete-projec
 import { EditProjectDialog } from "@/features/project/components/edit-project-dialog";
 import { ProjectUpdates } from "@/features/project/components/project-updates";
 
+export const metadata: Metadata = {
+  title: "Project",
+};
+
 async function ProjectContent({
   params,
 }: {
@@ -37,14 +42,20 @@ async function ProjectContent({
   if (!project) {
     notFound();
   }
-  const [issues, session, progress, updates, members] = await Promise.all([
+  const [
+    issues,
+    session,
+    progress,
+    updates,
+    members,
+    canUpdateProject,
+    canDeleteProject,
+  ] = await Promise.all([
     getProjectIssues(workspace.id, project.id),
     requireSession(),
     getProjectProgress(workspace.id, project.id),
     getProjectUpdates(workspace.id, project.id),
     getWorkspaceMembers(workspace.id),
-  ]);
-  const [canUpdateProject, canDeleteProject] = await Promise.all([
     hasWorkspacePermission(workspace.id, "project", "update"),
     hasWorkspacePermission(workspace.id, "project", "delete"),
   ]);
@@ -75,13 +86,6 @@ async function ProjectContent({
                 members={members.map((m) => ({ id: m.userId, name: m.name }))}
               />
             ) : null}
-            {canDeleteProject ? (
-              <DeleteProjectButton
-                workspaceSlug={workspaceSlug}
-                projectId={project.id}
-                projectName={project.name}
-              />
-            ) : null}
             {canUpdateProject ? (
               project.archivedAt ? (
                 <UnarchiveProjectButton
@@ -95,6 +99,13 @@ async function ProjectContent({
                   projectName={project.name}
                 />
               )
+            ) : null}
+            {canDeleteProject ? (
+              <DeleteProjectButton
+                workspaceSlug={workspaceSlug}
+                projectId={project.id}
+                projectName={project.name}
+              />
             ) : null}
           </div>
         </div>
@@ -119,11 +130,18 @@ async function ProjectContent({
       <ProjectUpdates
         workspaceSlug={workspaceSlug}
         projectId={project.id}
-        updates={updates}
+        updates={updates.items}
+        hasMore={updates.hasMore}
         canPost={canUpdateProject}
         currentUserId={session.user.id}
       />
-      <IssueList issues={issues} workspaceSlug={workspaceSlug} />
+      <IssueList issues={issues.items} workspaceSlug={workspaceSlug} />
+      {issues.hasMore ? (
+        <p className="px-3 text-xs text-muted-foreground">
+          Showing the {issues.items.length} most recently updated issues in this
+          project. Use team filters to narrow older items.
+        </p>
+      ) : null}
     </div>
   );
 }

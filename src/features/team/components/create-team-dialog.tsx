@@ -24,8 +24,8 @@ import {
   type CreateTeamValues,
   createTeamSchema,
 } from "@/features/team/schemas";
+import { useEntityIdentityPicker } from "@/hooks/use-entity-identity-picker";
 import { actionSubmit } from "@/lib/action-submit";
-import { defaultEntityIdentity } from "@/lib/entity-icon";
 
 // Wraps whatever trigger the caller supplies — the sidebar's group action
 // in practice — so the trigger stays honest to its context while the
@@ -49,16 +49,8 @@ export function CreateTeamDialog({
     defaultValues: { name: "" },
   });
 
-  // Identity starts unset and the tile previews the name-derived suggestion;
-  // the first manual pick freezes BOTH halves so the other stops drifting
-  // with the name — one choice never silently rewrites the other later.
-  const watchedName = form.watch("name");
-  const pickedIcon = form.watch("icon");
-  const pickedColor = form.watch("color");
-  const identity =
-    pickedIcon && pickedColor
-      ? { icon: pickedIcon, color: pickedColor }
-      : defaultEntityIdentity(watchedName ?? "");
+  const { watchedName, identity, onIdentityChange } =
+    useEntityIdentityPicker(form);
 
   const onSubmit = actionSubmit(
     form,
@@ -89,10 +81,7 @@ export function CreateTeamDialog({
                     icon={identity.icon}
                     color={identity.color}
                     name={watchedName || "?"}
-                    onChange={(next) => {
-                      form.setValue("icon", next.icon, { shouldDirty: true });
-                      form.setValue("color", next.color, { shouldDirty: true });
-                    }}
+                    onChange={onIdentityChange}
                   />
                   <Input
                     {...field}

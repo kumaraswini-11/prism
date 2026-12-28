@@ -35,12 +35,12 @@ import {
 } from "@/features/issue/schemas";
 import { LabelChip } from "@/features/label/components/label-chip";
 import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
+import { actionSubmit } from "@/lib/action-submit";
 
 export type NewIssueData = {
   teams: { id: string; name: string; key: string }[];
   members: { userId: string; name: string }[];
   labels: { id: string; name: string; color: string; teamId: string | null }[];
-  projects: { id: string; name: string }[];
   cycles: { id: string; teamId: string; label: string }[];
   states: { id: string; teamId: string; name: string; isDefault: boolean }[];
 };
@@ -119,6 +119,9 @@ export function NewIssueDialog({
         data.states.some((state) => state.id === detail.stateId)
       ) {
         form.setValue("stateId", detail.stateId);
+      } else {
+        // Reset any previous column quick-add prefill when invoked via `c`.
+        form.setValue("stateId", undefined);
       }
     }
     document.addEventListener(NEW_ISSUE_EVENT, onNewIssue);
@@ -145,18 +148,15 @@ export function NewIssueDialog({
       ? stateIdValue
       : (teamStates.find((state) => state.isDefault)?.id ?? "");
 
-  async function onSubmit(values: CreateIssueValues) {
-    const result = await createIssueAction(workspaceSlug, {
-      ...values,
-      parentId: parentId ?? null,
-    });
-    if ("error" in result) {
-      form.setError("root", { message: result.error });
-      return;
-    }
-    form.reset();
-    closeDialog();
-  }
+  const onSubmit = actionSubmit(
+    form,
+    (values) =>
+      createIssueAction(workspaceSlug, {
+        ...values,
+        parentId: parentId ?? null,
+      }),
+    { onSuccess: () => closeDialog() },
+  );
 
   const teamItems = data.teams.map((team) => ({
     value: team.id,

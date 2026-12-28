@@ -1,5 +1,5 @@
 import { ChevronRight, Plus } from "lucide-react";
-import type { Route } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -20,6 +20,10 @@ import {
   requireWorkspaceAccess,
 } from "@/data/workspace";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
+
+export const metadata: Metadata = {
+  title: "Teams",
+};
 
 async function TeamsSettings({
   params,

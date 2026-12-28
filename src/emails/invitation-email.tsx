@@ -54,10 +54,21 @@ export function InvitationEmail({
         </Button>
         <Text
           style={{
-            color: emailColors.subtle,
+            color: emailColors.muted,
             fontSize: 12,
             lineHeight: "18px",
             margin: "24px 0 0",
+            wordBreak: "break-all",
+          }}
+        >
+          Or paste this link into your browser: {url}
+        </Text>
+        <Text
+          style={{
+            color: emailColors.subtle,
+            fontSize: 12,
+            lineHeight: "18px",
+            margin: "12px 0 0",
           }}
         >
           If you weren&apos;t expecting this invitation, you can ignore this

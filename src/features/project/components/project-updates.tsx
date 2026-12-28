@@ -32,12 +32,14 @@ export function ProjectUpdates({
   workspaceSlug,
   projectId,
   updates,
+  hasMore = false,
   canPost,
   currentUserId,
 }: {
   workspaceSlug: string;
   projectId: string;
   updates: Update[];
+  hasMore?: boolean;
   canPost: boolean;
   currentUserId: string;
 }) {
@@ -161,6 +163,11 @@ export function ProjectUpdates({
           })}
         </ul>
       )}
+      {hasMore ? (
+        <p className="text-xs text-muted-foreground">
+          Showing the {updates.length} most recent updates.
+        </p>
+      ) : null}
     </section>
   );
 }

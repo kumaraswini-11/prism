@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import {
@@ -21,6 +22,10 @@ import {
   WorkspaceGeneralForm,
 } from "@/features/settings/components/workspace-settings";
 import { hasRole } from "@/lib/permissions";
+
+export const metadata: Metadata = {
+  title: "General Settings",
+};
 
 async function WorkspaceSettings({
   params,

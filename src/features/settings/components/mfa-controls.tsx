@@ -18,9 +18,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
-import { Input } from "@/components/shadcn-ui/input";
 import { Label } from "@/components/shadcn-ui/label";
 import { toast } from "@/components/shadcn-ui/toast";
+import { PasswordInput } from "@/features/auth/components/password-input";
 import { twoFactor } from "@/lib/auth-client";
 
 type MfaStep =
@@ -78,9 +78,8 @@ function PasswordStep({
         <label htmlFor="mfa-password" className="text-sm font-medium">
           Current password
         </label>
-        <Input
+        <PasswordInput
           id="mfa-password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -113,9 +112,13 @@ function BackupCodes({
   const [saved, setSaved] = useState(false);
 
   async function copyCodes() {
-    await navigator.clipboard.writeText(codes.join("\n"));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(codes.join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch {
+      toast.add({ title: "Could not copy backup codes", type: "error" });
+    }
   }
 
   return (

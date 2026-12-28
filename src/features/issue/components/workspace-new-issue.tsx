@@ -2,15 +2,14 @@ import "server-only";
 
 import { cycleDisplayName, getWorkspaceAssignableCycles } from "@/data/cycle";
 import { getWorkspaceLabels } from "@/data/label";
-import { getWorkspaceProjects } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
 import { getWorkspaceWorkflowStates } from "@/data/workflow";
-import { getWorkspaceMembers } from "@/data/workspace";
+import { getWorkspaceMembers, hasWorkspacePermission } from "@/data/workspace";
 import { NewIssueDialog } from "@/features/issue/components/new-issue-dialog";
 
 // Server adapter for the client creation dialog. Keeping the picker read
 // model here lets the global header and contextual team surfaces share one
-// composition instead of duplicating five data mappings at every call site.
+// composition instead of duplicating data mappings at every call site.
 export async function WorkspaceNewIssue({
   workspaceSlug,
   workspaceId,
@@ -26,11 +25,16 @@ export async function WorkspaceNewIssue({
   triggerLabel?: string;
   listenToShortcut?: boolean;
 }) {
-  const [teams, members, labels, projects, cycles, states] = await Promise.all([
+  const canCreate = await hasWorkspacePermission(
+    workspaceId,
+    "issue",
+    "create",
+  );
+  if (!canCreate) return null;
+  const [teams, members, labels, cycles, states] = await Promise.all([
     getWorkspaceTeams(workspaceId),
     getWorkspaceMembers(workspaceId),
     getWorkspaceLabels(workspaceId),
-    getWorkspaceProjects(workspaceId),
     getWorkspaceAssignableCycles(workspaceId),
     getWorkspaceWorkflowStates(workspaceId),
   ]);
@@ -59,10 +63,6 @@ export async function WorkspaceNewIssue({
           name: member.name,
         })),
         labels,
-        projects: projects.map((project) => ({
-          id: project.id,
-          name: project.name,
-        })),
         cycles: cycles.map((cycle) => ({
           id: cycle.id,
           teamId: cycle.teamId,

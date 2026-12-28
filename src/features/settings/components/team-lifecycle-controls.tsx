@@ -100,6 +100,11 @@ export function TeamLifecycleControls({
               configuration. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"

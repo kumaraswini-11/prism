@@ -45,11 +45,13 @@ export function IssueTimeline({
   workspaceSlug,
   issueId,
   entries,
+  hasMoreComments = false,
   currentUserId,
 }: {
   workspaceSlug: string;
   issueId: string;
   entries: (TimelineEvent | TimelineComment)[];
+  hasMoreComments?: boolean;
   currentUserId: string;
 }) {
   const [body, setBody] = useState("");
@@ -85,7 +87,7 @@ export function IssueTimeline({
                 <GenericAvatar
                   name={entry.authorName ?? "?"}
                   src={entry.authorImage ?? undefined}
-                  className="size-6"
+                  size="sm"
                 />
                 <span className="text-sm font-medium">
                   {entry.authorName ?? "A former member"}
@@ -133,6 +135,12 @@ export function IssueTimeline({
           ),
         )}
       </ol>
+
+      {hasMoreComments ? (
+        <p className="text-xs text-muted-foreground">
+          Showing the earliest 200 comments on this issue.
+        </p>
+      ) : null}
 
       <div className="space-y-2">
         <Textarea

@@ -100,6 +100,14 @@ function CompleteCycleButton({
           </p>
         ) : null}
         <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+          >
+            Cancel
+          </Button>
           <Button onClick={confirm} disabled={isPending}>
             {isPending ? "Completing…" : "Complete cycle"}
           </Button>

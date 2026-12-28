@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
@@ -9,6 +10,10 @@ import {
   MyWorkCreatedList,
 } from "@/features/issue/components/my-work-lists";
 import { MyWorkTabs } from "@/features/issue/components/my-work-tabs";
+
+export const metadata: Metadata = {
+  title: "My Work",
+};
 
 async function MyWorkContent({
   params,
@@ -32,10 +37,14 @@ async function MyWorkContent({
         </span>
       </header>
       <MyWorkTabs
-        assignedCount={assigned.length}
+        assignedCount={assigned.items.length}
         createdCount={created.length}
         assigned={
-          <MyWorkAssignedList issues={assigned} workspaceSlug={workspaceSlug} />
+          <MyWorkAssignedList
+            issues={assigned.items}
+            hasMore={assigned.hasMore}
+            workspaceSlug={workspaceSlug}
+          />
         }
         created={
           <MyWorkCreatedList issues={created} workspaceSlug={workspaceSlug} />

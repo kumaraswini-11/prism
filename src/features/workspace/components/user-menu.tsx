@@ -48,11 +48,7 @@ export function UserMenu({ name, email, image, workspaceSlug }: UserMenuProps) {
         label="Account menu"
         tooltip={name}
         visual={
-          <GenericAvatar
-            name={name}
-            src={image ?? undefined}
-            className="size-6"
-          />
+          <GenericAvatar name={name} src={image ?? undefined} size="sm" />
         }
       >
         <span className="block truncate text-sm font-medium">{name}</span>
