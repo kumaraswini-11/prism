@@ -115,15 +115,19 @@ export function AiMessageList({
               ) : null}
               {message.content}
             </div>
-            <div className="flex items-center gap-1">
-              <CopyButton
-                text={message.content}
-                className="opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
-              />
-              <span className="text-10 text-muted-foreground">
-                {message.createdAt}
-              </span>
-            </div>
+            {message.content ? (
+              <div className="flex items-center gap-1">
+                <CopyButton
+                  text={message.content}
+                  className="opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+                />
+                {message.createdAt ? (
+                  <span className="text-10 text-muted-foreground">
+                    {message.createdAt}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : (
           <div key={message.id} className="group/msg space-y-2">
@@ -163,15 +167,21 @@ export function AiMessageList({
                 }
               />
             ) : null}
-            <div className="flex items-center gap-1">
-              <span className="text-10 text-muted-foreground">
-                {message.createdAt}
-              </span>
-              <CopyButton
-                text={message.content}
-                className="opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
-              />
-            </div>
+            {message.content || message.createdAt ? (
+              <div className="flex items-center gap-1">
+                {message.createdAt ? (
+                  <span className="text-10 text-muted-foreground">
+                    {message.createdAt}
+                  </span>
+                ) : null}
+                {message.content ? (
+                  <CopyButton
+                    text={message.content}
+                    className="opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+                  />
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ),
       )}

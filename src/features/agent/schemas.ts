@@ -1,16 +1,24 @@
 import { z } from "zod";
 
+import { AI_TOOL_TIER_VALUES } from "@/lib/billing/plans";
+
 export const AI_EXECUTION_MODES = ["ask", "auto_safe"] as const;
 export const aiExecutionModeSchema = z.enum(AI_EXECUTION_MODES);
 export type AiExecutionMode = z.infer<typeof aiExecutionModeSchema>;
 
-export const AI_TOOL_TIERS = [
-  "read",
-  "write_safe",
-  "write_confirm",
-  "write_destructive",
-] as const;
+export const AI_TOOL_TIERS = AI_TOOL_TIER_VALUES;
 export type AiToolTier = (typeof AI_TOOL_TIERS)[number];
+
+export const AI_PROPOSAL_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "executed",
+  "failed",
+  "expired",
+  "undone",
+] as const;
+export type AiProposalStatus = (typeof AI_PROPOSAL_STATUSES)[number];
 
 export type AiStep = {
   id: string;
@@ -38,7 +46,7 @@ export type AiProposal = {
   title: string;
   summary: string;
   changes: AiProposalChange[];
-  status: "pending" | "approved" | "rejected" | "undone";
+  status: "pending" | "approved" | "rejected" | "undone" | "failed" | "expired";
   undoAvailable?: boolean;
 };
 
@@ -57,7 +65,7 @@ export type AiDisambiguation = {
 
 export type AiUiAction =
   | { type: "navigate_to"; href: string }
-  | { type: "open_create_draft"; entity: "issue" }
+  | { type: "open_create_draft"; entity: "issue"; teamId?: string }
   | { type: "refresh" };
 
 export type AiMessage = {
@@ -73,10 +81,44 @@ export type AiMessage = {
   createdAt: string;
 };
 
-export type AiThread = {
+export type AiThreadSummary = {
   id: string;
   title: string;
   mode: AiExecutionMode;
   updatedAt: string;
-  messages: AiMessage[];
 };
+
+// Runtime validation schemas for /api/agent/* boundaries.
+export const aiContextSchema = z.object({
+  workspaceSlug: z.string().min(1).max(120),
+  pathname: z.string().min(1).max(500),
+  teamKey: z.string().min(1).max(20).optional(),
+  projectId: z.string().min(1).max(120).optional(),
+  issueKey: z.string().min(1).max(40).optional(),
+});
+export type AiContextSnapshot = z.infer<typeof aiContextSchema>;
+
+export const aiChatRequestSchema = z.object({
+  threadId: z.string().min(1).max(120).optional(),
+  mode: aiExecutionModeSchema.default("ask"),
+  viaVoice: z.boolean().optional(),
+  context: aiContextSchema,
+  messages: z.array(z.unknown()).min(1).max(60),
+});
+
+export const aiThreadCreateSchema = z.object({
+  workspaceSlug: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120).optional(),
+  mode: aiExecutionModeSchema.default("ask"),
+});
+
+export const aiThreadPatchSchema = z.object({
+  workspaceSlug: z.string().min(1).max(120),
+  mode: aiExecutionModeSchema.optional(),
+  title: z.string().trim().min(1).max(120).optional(),
+});
+
+export const aiProposalDecisionSchema = z.object({
+  workspaceSlug: z.string().min(1).max(120),
+  decision: z.enum(["approve", "reject", "undo"]),
+});

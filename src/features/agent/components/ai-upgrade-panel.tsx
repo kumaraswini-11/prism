@@ -54,11 +54,17 @@ export function AiUpgradePanel({
       </Card>
       {canManageBilling ? (
         <div className="flex flex-col gap-2">
-          <Button type="button" size="sm" onClick={onPreviewPro}>
-            Upgrade to Pro
-          </Button>
+          {onPreviewPro ? (
+            <Button type="button" size="sm" onClick={onPreviewPro}>
+              Upgrade to Pro
+            </Button>
+          ) : (
+            <Button type="button" size="sm" disabled>
+              Upgrade to Pro (coming soon)
+            </Button>
+          )}
           <p className="text-center text-11 text-muted-foreground">
-            Prototype preview — billing checkout connects in Phase B2.
+            Online checkout connects in Billing Phase B2.
           </p>
         </div>
       ) : (

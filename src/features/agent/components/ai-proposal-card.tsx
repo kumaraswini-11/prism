@@ -140,6 +140,14 @@ export function AiProposalCard({
           {proposal.status === "undone" ? (
             <span className="text-11 text-muted-foreground">Reverted</span>
           ) : null}
+
+          {proposal.status === "failed" ? (
+            <span className="text-11 text-destructive">Failed</span>
+          ) : null}
+
+          {proposal.status === "expired" ? (
+            <span className="text-11 text-muted-foreground">Expired</span>
+          ) : null}
         </div>
       </CardContent>
     </Card>
