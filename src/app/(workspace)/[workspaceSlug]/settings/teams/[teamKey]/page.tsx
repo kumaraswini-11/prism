@@ -1,3 +1,4 @@
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
@@ -23,16 +24,20 @@ import {
   getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
-import { TeamCadenceControl } from "@/features/settings/components/team-cadence-control";
+import { TeamLabelSection } from "@/features/label/components/team-label-section";
+import { TeamCadenceControl } from "@/features/team/components/team-cadence-control";
 import {
   RenameTeamDialog,
   TeamKeyDialog,
-} from "@/features/settings/components/team-general-controls";
-import { TeamIdentityControl } from "@/features/settings/components/team-identity-control";
-import { TeamLabelSection } from "@/features/settings/components/team-label-section";
-import { TeamLifecycleControls } from "@/features/settings/components/team-lifecycle-controls";
-import { TeamMembershipManager } from "@/features/settings/components/team-membership-manager";
-import { TeamWorkflowSection } from "@/features/settings/components/team-workflow-section";
+} from "@/features/team/components/team-general-controls";
+import { TeamIdentityControl } from "@/features/team/components/team-identity-control";
+import { TeamLifecycleControls } from "@/features/team/components/team-lifecycle-controls";
+import { TeamMembershipManager } from "@/features/team/components/team-membership-manager";
+import { TeamWorkflowSection } from "@/features/team/components/team-workflow-section";
+
+export const metadata: Metadata = {
+  title: "Team Settings",
+};
 
 function ReadonlyField({ label, value }: { label: string; value: string }) {
   return (
@@ -87,6 +92,19 @@ async function TeamSettings({
 
   const states = await getTeamWorkflowStates(team.id);
   const canConfigureTeam = permissions.teamUpdate;
+  const canViewEmails = permissions.memberUpdate || permissions.memberDelete;
+  const visibleTeamMembers = team.members.map((member) => ({
+    teamId: member.teamId,
+    userId: member.userId,
+    name: member.name,
+    email: canViewEmails ? member.email : null,
+    image: member.image,
+  }));
+  const visibleWorkspaceMembers = workspaceMembers.map((member) => ({
+    userId: member.userId,
+    name: member.name,
+    image: member.image,
+  }));
   const workspaceLabels = labels.filter((label) => label.teamId === null);
   const teamLabels = labels.filter((label) => label.teamId === team.id);
   const cadenceLabel = team.cycleCadenceWeeks
@@ -100,7 +118,7 @@ async function TeamSettings({
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
               <Link
-                href={`/${slug}/settings/teams` as import("next").Route}
+                href={`/${slug}/settings/teams` as Route}
                 className="hover:text-foreground"
               >
                 Teams
@@ -206,8 +224,8 @@ async function TeamSettings({
           <TeamMembershipManager
             slug={slug}
             teamId={team.id}
-            members={team.members}
-            workspaceMembers={workspaceMembers}
+            members={visibleTeamMembers}
+            workspaceMembers={visibleWorkspaceMembers}
             canUpdate={permissions.memberUpdate}
             canRemove={permissions.memberDelete}
           />

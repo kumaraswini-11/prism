@@ -1,8 +1,9 @@
 import "server-only";
 
 import { isAPIError } from "better-auth/api";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import type { Route } from "next";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -10,7 +11,12 @@ import { cache } from "react";
 import { requireSession } from "@/data/auth";
 import { DomainValidationError, PermissionDeniedError } from "@/data/errors";
 import { db } from "@/db";
-import { member, user } from "@/db/schema";
+import { invitation, member, user } from "@/db/schema";
+import {
+  type ActionErrorCode,
+  type ActionFailure,
+  actionError,
+} from "@/lib/action-helpers";
 
 export { DomainValidationError, PermissionDeniedError };
 
@@ -75,43 +81,115 @@ export const getUserWorkspaces = cache(async () => {
     return await auth.api.listOrganizations({
       headers: await headers(),
     });
-  } catch {
-    return [];
+  } catch (error) {
+    // Only treat client-class auth errors (e.g., signed out) as empty.
+    // Server-class failures must propagate so error boundaries show a
+    // retryable failure instead of falsely sending users to /onboarding.
+    if (isAPIError(error) && error.statusCode < 500) {
+      return [];
+    }
+    throw error;
   }
 });
 
 export async function getWorkspaceDestination(): Promise<Route> {
-  try {
-    const organizations = await auth.api.listOrganizations({
-      headers: await headers(),
-    });
-    const first = organizations[0];
-    // The dynamic workspace route makes `/${string}` a valid Route under
-    // typedRoutes — the cast is the documented narrowing, not a dodge.
-    return first ? (`/${first.slug}` as Route) : "/onboarding";
-  } catch {
-    return "/onboarding";
+  const organizations = await getUserWorkspaces();
+  const first = organizations[0];
+  // The dynamic workspace route makes `/${string}` a valid Route under
+  // typedRoutes — the cast is the documented narrowing, not a dodge.
+  return first ? (`/${first.slug}` as Route) : "/onboarding";
+}
+
+// Confirms a pending invitation belongs to this workspace before delegating
+// to plugin endpoints that only accept invitationId.
+export async function assertPendingInvitationInWorkspace(
+  organizationId: string,
+  invitationId: string,
+) {
+  const rows = await db
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.id, invitationId),
+        eq(invitation.organizationId, organizationId),
+        eq(invitation.status, "pending"),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) {
+    throw new DomainValidationError("That pending invitation does not exist.");
   }
 }
+
+// Accurate workspace member count without getFullOrganization's member cap.
+export const countWorkspaceMembers = cache(async (organizationId: string) => {
+  const rows = await db
+    .select({ value: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId));
+  return rows[0]?.value ?? 0;
+});
 
 // Team reads live in data/team.ts — moved when team_settings gave teams
 // their domain half.
 
-// Maps known error types to action results; unknown errors rethrow — an
-// unexpected failure must crash honestly, not masquerade as user error.
+function apiStatusToActionCode(statusCode: number): ActionErrorCode {
+  switch (statusCode) {
+    case 403:
+      return "forbidden";
+    case 404:
+      return "not_found";
+    case 409:
+      return "conflict";
+    case 429:
+      return "rate_limited";
+    default:
+      return "bad_request";
+  }
+}
+
+// Maps known error types to structured action results; unknown errors rethrow
+// — an unexpected failure must crash honestly, not masquerade as user error.
 // Plugin API errors in the client class carry honest user-facing messages
 // (rate limits, validation); server-class ones rethrow as unexpected.
-export function toActionError(error: unknown): { error: string } {
-  if (
-    error instanceof PermissionDeniedError ||
-    error instanceof DomainValidationError
-  ) {
-    return { error: error.message };
+export function toActionError(error: unknown): ActionFailure {
+  if (error instanceof PermissionDeniedError) {
+    return actionError("forbidden", error.message);
+  }
+  if (error instanceof DomainValidationError) {
+    return actionError("validation", error.message);
   }
   if (isAPIError(error) && error.statusCode < 500) {
-    return { error: error.message };
+    return actionError(apiStatusToActionCode(error.statusCode), error.message);
   }
   throw error;
+}
+
+// Shared authorization, error-mapping, and revalidation pipeline for
+// workspace Server Actions. Keeps actions thin and ensures every mutation
+// checks permissions against the URL-resolved organizationId.
+export async function runWorkspaceAction<
+  T extends { ok: true } | ActionFailure,
+>(
+  slug: string,
+  permissions: Record<string, string[]>,
+  handler: (ctx: {
+    workspace: Awaited<ReturnType<typeof requireWorkspaceAccess>>;
+    session: Awaited<ReturnType<typeof requireSession>>;
+  }) => Promise<T>,
+  options?: { revalidate?: boolean },
+): Promise<T | ActionFailure> {
+  try {
+    const ctx = await requireWorkspacePermission(slug, permissions);
+    const result = await handler(ctx);
+    if (result.ok && options?.revalidate !== false) {
+      revalidatePath(`/${ctx.workspace.slug}`, "layout");
+    }
+    return result;
+  } catch (error) {
+    return toActionError(error);
+  }
 }
 
 // Workspace resolution plus a role check in one step — the only correct

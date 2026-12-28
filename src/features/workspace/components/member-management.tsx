@@ -41,14 +41,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { hasRole, parseRoleList, WORKSPACE_ROLES } from "@/lib/permissions";
 
 type MemberRow = {
   id: string;
   userId: string;
   name: string;
-  email: string;
+  email: string | null;
   image: string | null;
   role: string;
 };
@@ -74,7 +74,7 @@ export function MemberRows({
   canUpdate: boolean;
   canRemove: boolean;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [memberPendingRemoval, setMemberPendingRemoval] =
     useState<MemberRow | null>(null);
   const canGrantOwner = hasRole(currentRole, "owner");
@@ -113,9 +113,11 @@ export function MemberRows({
                   {member.name}
                   {self ? " (you)" : ""}
                 </ItemTitle>
-                <ItemDescription className="truncate">
-                  {member.email}
-                </ItemDescription>
+                {member.email ? (
+                  <ItemDescription className="truncate">
+                    {member.email}
+                  </ItemDescription>
+                ) : null}
               </ItemContent>
               <ItemActions>
                 {canEditThisRole ? (
@@ -202,6 +204,11 @@ export function MemberRows({
               them again later, but their team memberships are not preserved.
             </DialogDescription>
           </DialogHeader>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"
@@ -248,7 +255,7 @@ export function PendingInvitationRows({
   canResend: boolean;
   canCancel: boolean;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   return (
     <>
       <ItemGroup>

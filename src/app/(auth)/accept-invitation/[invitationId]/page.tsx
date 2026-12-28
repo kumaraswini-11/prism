@@ -5,10 +5,9 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getSession } from "@/data/auth";
 import { AcceptInvitationCard } from "@/features/workspace/components/accept-invitation-card";
-import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: `Accept invitation — ${site.name}`,
+  title: "Accept invitation",
 };
 
 // cacheComponents: params is request-time data on dynamic routes, so it is

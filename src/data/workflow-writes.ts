@@ -3,11 +3,17 @@ import "server-only";
 import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
+import {
+  assertTeamInWorkspace,
+  isForeignKeyViolation,
+  isUniqueViolation,
+  validateNameAndColor,
+} from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
 import { sortWorkflowStates } from "@/data/workflow";
 import { db } from "@/db";
-import { issue, teamSettings, workflowState } from "@/db/schema";
+import { issue, workflowState } from "@/db/schema";
 import {
   CONFIGURABLE_WORKFLOW_CATEGORY_VALUES,
   type ConfigurableWorkflowCategory,
@@ -21,29 +27,8 @@ function isWorkflowCategory(
   );
 }
 
-function uniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
-}
-
 async function assertTeam(organizationId: string, teamId: string) {
-  const rows = await db
-    .select({ teamId: teamSettings.teamId })
-    .from(teamSettings)
-    .where(
-      and(
-        eq(teamSettings.organizationId, organizationId),
-        eq(teamSettings.teamId, teamId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0])
-    throw new DomainValidationError(
-      "That team does not belong to this workspace.",
-    );
+  await assertTeamInWorkspace(organizationId, teamId, { allowArchived: true });
 }
 
 async function getState(
@@ -68,11 +53,7 @@ async function getState(
 }
 
 function validate(name: string, color: string) {
-  const trimmed = name.trim();
-  if (!trimmed) throw new DomainValidationError("A state needs a name.");
-  if (!/^#[0-9A-Fa-f]{6}$/.test(color))
-    throw new DomainValidationError("Choose a valid hex color.");
-  return { name: trimmed, color: color.toUpperCase() };
+  return validateNameAndColor(name, color, "A state needs a name.");
 }
 
 async function assertStateNameAvailable(
@@ -148,7 +129,7 @@ export async function createWorkflowState(input: {
       }),
     ]);
   } catch (error) {
-    if (uniqueViolation(error))
+    if (isUniqueViolation(error))
       throw new DomainValidationError(
         "This team already has a state with that name.",
       );
@@ -191,7 +172,7 @@ export async function updateWorkflowState(input: {
       }),
     ]);
   } catch (error) {
-    if (uniqueViolation(error))
+    if (isUniqueViolation(error))
       throw new DomainValidationError(
         "This team already has a state with that name.",
       );
@@ -339,23 +320,45 @@ export async function deleteWorkflowState(input: {
     );
   }
   try {
-    await db.batch([
-      db.delete(workflowState).where(eq(workflowState.id, input.stateId)),
-      auditEventInsert({
-        organizationId: input.organizationId,
-        actorId: input.actorId,
-        action: "workflow_state.deleted",
-        entityType: "workflow_state",
-        entityId: input.stateId,
-        metadata: { name: existing.name, category: existing.category },
-      }),
-    ]);
+    // Atomic single-statement CTE: deletes ONLY if invariants still hold and
+    // records the audit event ONLY when the delete actually happened.
+    const auditId = crypto.randomUUID();
+    const metadataJson = JSON.stringify({
+      name: existing.name,
+      category: existing.category,
+    });
+    const deleted = await db.execute<{ id: string }>(sql`
+      WITH deleted AS (
+        DELETE FROM ${workflowState}
+        WHERE ${workflowState.id} = ${input.stateId}
+          AND ${workflowState.organizationId} = ${input.organizationId}
+          AND ${workflowState.teamId} = ${input.teamId}
+          AND ${workflowState.isDefault} = false
+          AND (
+            SELECT count(*)
+            FROM ${workflowState} ws2
+            WHERE ws2.team_id = ${input.teamId}
+              AND ws2.category = ${existing.category}
+          ) > 1
+          AND NOT EXISTS (
+            SELECT 1 FROM ${issue} i WHERE i.state_id = ${input.stateId}
+          )
+        RETURNING ${workflowState.id} AS id
+      ),
+      audited AS (
+        INSERT INTO audit_event (id, organization_id, actor_id, actor_type, action, entity_type, entity_id, metadata)
+        SELECT ${auditId}, ${input.organizationId}, ${input.actorId}, 'user', 'workflow_state.deleted', 'workflow_state', deleted.id, ${metadataJson}::jsonb
+        FROM deleted
+      )
+      SELECT id FROM deleted
+    `);
+    if (deleted.rows.length === 0) {
+      throw new DomainValidationError(
+        "This state can no longer be deleted because it has issues, is the default state, or is the last state in its category.",
+      );
+    }
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      (error as { code?: string }).code === "23503"
-    ) {
+    if (isForeignKeyViolation(error)) {
       throw new DomainValidationError(
         "This state still has issues. Move them before deleting it.",
       );

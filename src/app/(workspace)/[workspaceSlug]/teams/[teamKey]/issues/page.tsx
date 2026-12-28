@@ -1,3 +1,4 @@
+import type { Metadata, Route } from "next";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,6 +31,10 @@ import {
   parseIssueFilters,
   serializeFilters,
 } from "@/features/issue/filter-params";
+
+export const metadata: Metadata = {
+  title: "Team Issues",
+};
 
 // Lazy by display mode: the kanban primitive pulls in the entire
 // pragmatic-drag-and-drop stack, and list-view users (the default) must
@@ -66,23 +71,25 @@ async function TeamIssuesContent({
   if (!team) {
     notFound();
   }
-  const [issueWindow, states, members, labels, projects, views, allTeamCycles] =
-    await Promise.all([
-      getTeamIssues(workspace.id, team.id, filters, windowSize),
-      getTeamWorkflowStates(team.id),
-      getWorkspaceMembers(workspace.id),
-      getWorkspaceLabels(workspace.id),
-      getWorkspaceProjects(workspace.id),
-      getTeamViews(workspace.id, team.id),
-      getTeamCycles(workspace.id, team.id),
-    ]);
-  // View deletion follows the same permission the delete action enforces —
-  // showing the control without that capability would produce a dead button.
-  const canManageViews = await hasWorkspacePermission(
-    workspace.id,
-    "savedView",
-    "delete",
-  );
+  const [
+    issueWindow,
+    states,
+    members,
+    labels,
+    projects,
+    views,
+    allTeamCycles,
+    canManageViews,
+  ] = await Promise.all([
+    getTeamIssues(workspace.id, team.id, filters, windowSize),
+    getTeamWorkflowStates(team.id),
+    getWorkspaceMembers(workspace.id),
+    getWorkspaceLabels(workspace.id),
+    getWorkspaceProjects(workspace.id),
+    getTeamViews(workspace.id, team.id),
+    getTeamCycles(workspace.id, team.id),
+    hasWorkspacePermission(workspace.id, "savedView", "delete"),
+  ]);
   const serializedQuery = serializeFilters(normalizeForSerialization(filters));
   const nextWindowSize = Math.min(windowSize + 50, TEAM_ISSUE_WINDOW_MAX);
   const basePath = `/${workspaceSlug}/teams/${teamKey}/issues`;
@@ -117,7 +124,6 @@ async function TeamIssuesContent({
               members: members.map((member) => ({
                 userId: member.userId,
                 name: member.name,
-                email: member.email,
                 image: member.image,
               })),
               labels,
@@ -125,7 +131,7 @@ async function TeamIssuesContent({
                 id: project.id,
                 name: project.name,
               })),
-              cycles: allTeamCycles.map((cycle) => ({
+              cycles: allTeamCycles.items.map((cycle) => ({
                 id: cycle.id,
                 name: cycleDisplayName(cycle),
               })),
@@ -164,7 +170,7 @@ async function TeamIssuesContent({
           </span>
           {issueWindow.windowSize < TEAM_ISSUE_WINDOW_MAX ? (
             <Link
-              href={nextWindowHref as import("next").Route}
+              href={nextWindowHref as Route}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               Show up to {nextWindowSize} per state

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import {
   createProjectUpdateAction,
@@ -10,8 +10,9 @@ import { GenericAvatar } from "@/components/generic-avatar";
 import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmation";
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { formatTimestampDate } from "@/lib/date";
-import { PROJECT_HEALTH } from "@/lib/project-health";
+import { PROJECT_HEALTH, type ProjectHealthValue } from "@/lib/project-health";
 import { cn } from "@/lib/utils";
 
 // Project updates — the lead's running narrative with an honest health
@@ -21,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 type Update = {
   id: string;
-  health: "on_track" | "at_risk" | "off_track";
+  health: ProjectHealthValue;
   body: string;
   createdAt: Date;
   authorId: string | null;
@@ -32,35 +33,29 @@ export function ProjectUpdates({
   workspaceSlug,
   projectId,
   updates,
+  hasMore = false,
   canPost,
   currentUserId,
 }: {
   workspaceSlug: string;
   projectId: string;
   updates: Update[];
+  hasMore?: boolean;
   canPost: boolean;
   currentUserId: string;
 }) {
-  const [health, setHealth] =
-    useState<(typeof PROJECT_HEALTH)[number]["value"]>("on_track");
+  const [health, setHealth] = useState<ProjectHealthValue>("on_track");
   const [body, setBody] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   function post() {
-    startTransition(async () => {
-      const result = await createProjectUpdateAction(workspaceSlug, {
-        projectId,
-        health,
-        body,
-      });
-      if ("error" in result && result.error) {
-        setError(result.error);
-        return;
-      }
-      setBody("");
-      setError(null);
-    });
+    run(
+      () =>
+        createProjectUpdateAction(workspaceSlug, { projectId, health, body }),
+      () => setBody(""),
+    );
   }
 
   return (
@@ -161,6 +156,11 @@ export function ProjectUpdates({
           })}
         </ul>
       )}
+      {hasMore ? (
+        <p className="text-xs text-muted-foreground">
+          Showing the {updates.length} most recent updates.
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -175,8 +175,9 @@ function UpdateDeleteControl({
   updateId: string;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   return (
     <span className="inline-flex items-center gap-1">
@@ -191,17 +192,10 @@ function UpdateDeleteControl({
         onConfirmingChange={setConfirming}
         isPending={isPending}
         onConfirm={() => {
-          setError(null);
-          startTransition(async () => {
-            const result = await deleteProjectUpdateAction(
-              workspaceSlug,
-              updateId,
-            );
-            if ("error" in result) {
-              setError(result.error);
-              setConfirming(false);
-            }
-          });
+          run(
+            () => deleteProjectUpdateAction(workspaceSlug, updateId),
+            () => setConfirming(false),
+          );
         }}
       />
     </span>

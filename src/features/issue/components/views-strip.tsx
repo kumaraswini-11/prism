@@ -1,10 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
-import { deleteViewAction } from "@/app/(workspace)/[workspaceSlug]/teams/actions";
+import { deleteViewAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -14,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/shadcn-ui/dialog";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { cn } from "@/lib/utils";
 
 export type SavedViewRow = {
@@ -44,9 +46,10 @@ export function ViewsStrip({
   canManage: boolean;
   workspaceSlug: string;
 }) {
-  const [isPending, startTransition] = useTransition();
   const [pendingDelete, setPendingDelete] = useState<SavedViewRow | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { error, isPending, run, clearError } = useActionMutation({
+    refreshOnSuccess: false,
+  });
   if (views.length === 0) {
     return null;
   }
@@ -55,21 +58,17 @@ export function ViewsStrip({
     if (!pendingDelete) {
       return;
     }
-    setError(null);
-    startTransition(async () => {
-      const result = await deleteViewAction(workspaceSlug, pendingDelete.id);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setPendingDelete(null);
-    });
+    const viewId = pendingDelete.id;
+    run(
+      () => deleteViewAction(workspaceSlug, viewId),
+      () => setPendingDelete(null),
+    );
   }
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <Link
-        href={basePath as import("next").Route}
+        href={basePath as Route}
         className={cn(
           "rounded-md px-2 py-1 text-xs transition-colors",
           activeQuery === ""
@@ -92,7 +91,7 @@ export function ViewsStrip({
             )}
           >
             <Link
-              href={`${basePath}${view.query}` as import("next").Route}
+              href={`${basePath}${view.query}` as Route}
               className="px-2 py-1"
             >
               {view.name}
@@ -103,7 +102,7 @@ export function ViewsStrip({
                 aria-label={`Delete view ${view.name}`}
                 className="mr-0.5 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 transition-opacity outline-none group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
-                  setError(null);
+                  clearError();
                   setPendingDelete(view);
                 }}
               >

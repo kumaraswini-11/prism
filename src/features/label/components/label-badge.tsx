@@ -14,13 +14,16 @@ export function LabelBadge({
   className?: string;
 }) {
   return (
-    <Badge variant="outline" className={cn("gap-1.5 font-normal", className)}>
+    <Badge
+      variant="outline"
+      className={cn("max-w-full min-w-0 gap-1.5 font-normal", className)}
+    >
       <span
         aria-hidden
-        className="size-2 rounded-full"
+        className="size-2 shrink-0 rounded-full"
         style={{ backgroundColor: color }}
       />
-      {name}
+      <span className="truncate">{name}</span>
     </Badge>
   );
 }

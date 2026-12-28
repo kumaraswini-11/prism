@@ -10,6 +10,10 @@ export const PROJECT_HEALTH = [
 
 export type ProjectHealthValue = (typeof PROJECT_HEALTH)[number]["value"];
 
+export const PROJECT_HEALTH_VALUES = PROJECT_HEALTH.map(
+  (health) => health.value,
+) as ["on_track", "at_risk", "off_track"];
+
 export function projectHealthPresentation(value: ProjectHealthValue) {
   return PROJECT_HEALTH.find((health) => health.value === value);
 }

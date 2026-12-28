@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS } from "@/features/issue/priority";
+import { PRIORITY_LABELS } from "@/lib/priority";
 
 // Turns audit events into human sentences — exactly one place knows how to
 // phrase them (the audit schema stores structured facts; new action types
@@ -21,6 +21,9 @@ type Change = {
 };
 
 function snapshotName(value: unknown): string | null {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value;
+  }
   if (
     typeof value === "object" &&
     value !== null &&
@@ -103,8 +106,10 @@ export function describeEvent(
     case "workspace.updated":
       return ["updated workspace settings"];
     case "member.invited":
+      // Omit raw invitee email from the shared workspace feed to avoid
+      // exposing PII to non-admin members.
       return [
-        `invited ${metadata.email ?? "someone"}${metadata.role ? ` as ${metadata.role}` : ""}`,
+        `invited a new member${metadata.role ? ` as ${metadata.role}` : ""}`,
       ];
     case "member.joined":
       return ["joined the workspace"];
@@ -114,9 +119,9 @@ export function describeEvent(
     case "member.role_changed":
       return [`changed a member's role to ${metadata.to ?? "a new role"}`];
     case "member.invitation_canceled":
-      return [`canceled the invitation for ${metadata.email ?? "someone"}`];
+      return ["canceled a pending invitation"];
     case "member.invitation_resent":
-      return [`resent the invitation for ${metadata.email ?? "someone"}`];
+      return ["resent a pending invitation"];
     case "team.created":
       return [`created team ${metadata.name ?? ""}`.trim()];
     case "team.updated":
@@ -180,6 +185,8 @@ export function describeEvent(
         typeof metadata.title === "string" ? ` "${metadata.title}"` : "";
       return [`deleted issue ${identifier}${title}`];
     }
+    case "issue.reordered":
+      return ["reordered this issue"];
     case "issue.updated": {
       const changes = Array.isArray(metadata.changes)
         ? (metadata.changes as Change[])

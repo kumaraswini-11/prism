@@ -9,6 +9,8 @@ import {
   Text,
 } from "react-email";
 
+import { site } from "@/lib/site";
+
 // Shared shell for every transactional email — branding, widths, and base
 // typography live here exactly once. Email clients require inline styles,
 // so the design tokens are materialized as constants rather than CSS vars.
@@ -20,7 +22,7 @@ export const emailColors = {
   card: "#ffffff",
   text: "#23262F",
   muted: "#5C6270",
-  subtle: "#8A8F9C",
+  subtle: "#5C6270",
   border: "#E4E1DA",
   primary: "#C8423A",
 } as const;
@@ -63,7 +65,7 @@ export function EmailLayout({
                 margin: 0,
               }}
             >
-              Prism
+              {site.name}
             </Text>
           </Section>
           {children}
@@ -82,8 +84,8 @@ export function EmailLayout({
                 margin: 0,
               }}
             >
-              You received this email because of activity on your Prism account.
-              If this wasn&apos;t you, you can ignore it.
+              You received this email because of activity on your {site.name}{" "}
+              account. If this wasn&apos;t you, you can ignore it.
             </Text>
           </Section>
         </Container>

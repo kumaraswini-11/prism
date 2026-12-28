@@ -7,7 +7,7 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceTeams } from "@/data/team";
-import { getWorkspaceBySlug } from "@/data/workspace";
+import { getWorkspaceBySlug, hasWorkspacePermission } from "@/data/workspace";
 import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
 import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
@@ -70,13 +70,19 @@ async function CommandPaletteIsland({
   if (!workspace) {
     return null;
   }
-  const teams = await getWorkspaceTeams(workspace.id);
+  const [teams, canCreateProject, canCreateTeam] = await Promise.all([
+    getWorkspaceTeams(workspace.id),
+    hasWorkspacePermission(workspace.id, "project", "create"),
+    hasWorkspacePermission(workspace.id, "team", "create"),
+  ]);
   return (
     <>
       <WorkspaceKeymap workspaceSlug={slug} />
       <ShortcutsSheet />
       <CommandPalette
         workspaceSlug={slug}
+        canCreateProject={canCreateProject}
+        canCreateTeam={canCreateTeam}
         teams={teams.map((team) => ({
           id: team.id,
           name: team.name,

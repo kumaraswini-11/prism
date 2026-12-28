@@ -30,8 +30,8 @@ import {
   ItemTitle,
 } from "@/components/shadcn-ui/item";
 import { LabelBadge } from "@/features/label/components/label-badge";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
-import { labelSchema } from "@/features/settings/schemas";
+import { labelSchema } from "@/features/label/schemas";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { actionSubmit } from "@/lib/action-submit";
 
 type LabelRow = {
@@ -131,7 +131,7 @@ export function LabelRowActions({
   canUpdate: boolean;
   canDelete: boolean;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   if (!canUpdate && !canDelete) return null;
   return (

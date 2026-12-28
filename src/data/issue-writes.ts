@@ -4,6 +4,10 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { generateKeyBetween } from "fractional-indexing";
 
+import {
+  assertProjectInWorkspace,
+  assertTeamInWorkspace,
+} from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
 import { assertUserIsWorkspaceMember } from "@/data/membership";
@@ -73,32 +77,6 @@ async function assertValidLabelIds(
   }
 }
 
-async function assertTeamInWorkspace(organizationId: string, teamId: string) {
-  const rows = await db
-    .select({
-      teamId: teamSettings.teamId,
-      archivedAt: teamSettings.archivedAt,
-    })
-    .from(teamSettings)
-    .where(
-      and(
-        eq(teamSettings.organizationId, organizationId),
-        eq(teamSettings.teamId, teamId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0]) {
-    throw new DomainValidationError(
-      "That team does not belong to this workspace.",
-    );
-  }
-  if (rows[0].archivedAt) {
-    throw new DomainValidationError(
-      "That team is archived. Unarchive it before creating new work there.",
-    );
-  }
-}
-
 // A cycle can only hold issues of its own team — the composite FK rejects
 // cross-team rows at the database; this check exists for the honest error.
 async function assertCycleInTeam(
@@ -119,30 +97,6 @@ async function assertCycleInTeam(
   if (rows[0].status === "completed") {
     throw new DomainValidationError(
       "That cycle is completed — done issues stay in it as the record, but no new work can be added.",
-    );
-  }
-}
-
-async function assertProjectInWorkspace(
-  organizationId: string,
-  projectId: string | null | undefined,
-) {
-  if (!projectId) {
-    return;
-  }
-  const rows = await db
-    .select({ id: project.id })
-    .from(project)
-    .where(
-      and(
-        eq(project.organizationId, organizationId),
-        eq(project.id, projectId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0]) {
-    throw new DomainValidationError(
-      "That project does not belong to this workspace.",
     );
   }
 }
@@ -459,8 +413,8 @@ export async function reorderIssue({
       .limit(1);
     changes.push({
       field: "state",
-      from: fromState[0]?.name ?? "Unknown",
-      to: target.name,
+      from: { id: existing.stateId, name: fromState[0]?.name ?? "Unknown" },
+      to: { id: target.id, name: target.name },
     });
   }
 
@@ -567,14 +521,9 @@ export async function updateIssue(input: UpdateIssueInput) {
       .where(inArray(workflowState.id, [existing.stateId, input.stateId]));
     const from = states.find((s) => s.id === existing.stateId);
     const to = states.find((s) => s.id === input.stateId);
+    // Pure state change keeps the existing orderKey so manual priority order
+    // is preserved across columns (matching reorderIssue's ordering contract).
     set.stateId = input.stateId;
-    const lastKeyRows = await db
-      .select({ orderKey: issue.orderKey })
-      .from(issue)
-      .where(eq(issue.teamId, existing.teamId))
-      .orderBy(desc(issue.orderKey))
-      .limit(1);
-    set.orderKey = generateKeyBetween(lastKeyRows[0]?.orderKey ?? null, null);
     Object.assign(
       set,
       categoryTimestamps(to?.category ?? "backlog", {

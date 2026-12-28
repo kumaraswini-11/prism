@@ -23,7 +23,7 @@ import {
 } from "@/components/shadcn-ui/dialog";
 import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
-import { teamKeySchema, teamNameSchema } from "@/features/settings/schemas";
+import { teamKeySchema, teamNameSchema } from "@/features/team/schemas";
 import { actionSubmit } from "@/lib/action-submit";
 
 export function RenameTeamDialog({

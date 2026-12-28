@@ -8,6 +8,7 @@ import {
   MoreHorizontal,
   Settings,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,7 +45,7 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
-import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
+import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 export type SidebarTeam = {
   id: string;
@@ -62,17 +63,16 @@ export type SidebarProject = {
 };
 
 type TeamHrefSet = {
-  issues: import("next").Route;
-  cycles: import("next").Route;
-  settings: import("next").Route;
+  issues: Route;
+  cycles: Route;
+  settings: Route;
 };
 
 function teamHrefs(workspaceSlug: string, teamKey: string): TeamHrefSet {
   return {
-    issues: `/${workspaceSlug}/teams/${teamKey}/issues` as import("next").Route,
-    cycles: `/${workspaceSlug}/teams/${teamKey}/cycles` as import("next").Route,
-    settings:
-      `/${workspaceSlug}/settings/teams/${teamKey}` as import("next").Route,
+    issues: `/${workspaceSlug}/teams/${teamKey}/issues` as Route,
+    cycles: `/${workspaceSlug}/teams/${teamKey}/cycles` as Route,
+    settings: `/${workspaceSlug}/settings/teams/${teamKey}` as Route,
   };
 }
 
@@ -264,8 +264,8 @@ export function SidebarNav({
       exact: false,
     },
   ];
-  const settingsHref = `/${workspaceSlug}/settings` as import("next").Route;
-  const projectsHref = `/${workspaceSlug}/projects` as import("next").Route;
+  const settingsHref = `/${workspaceSlug}/settings` as Route;
+  const projectsHref = `/${workspaceSlug}/projects` as Route;
 
   return (
     <>
@@ -275,11 +275,12 @@ export function SidebarNav({
             {items.map((item) => {
               const active = item.exact
                 ? pathname === item.href
-                : pathname.startsWith(item.href);
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
               return (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
-                    render={<Link href={item.href as import("next").Route} />}
+                    render={<Link href={item.href as Route} />}
                     isActive={active}
                     tooltip={item.title}
                   >
@@ -321,9 +322,10 @@ export function SidebarNav({
           <SidebarMenu>
             {teams.map((team) => {
               const hrefs = teamHrefs(workspaceSlug, team.key);
-              const active = pathname.startsWith(
-                `/${workspaceSlug}/teams/${team.key}`,
-              );
+              const teamPrefix = `/${workspaceSlug}/teams/${team.key}`;
+              const active =
+                pathname === teamPrefix ||
+                pathname.startsWith(`${teamPrefix}/`);
               return collapsed ? (
                 <CollapsedTeamItem
                   key={team.id}
@@ -378,8 +380,7 @@ export function SidebarNav({
         <SidebarGroupContent>
           <SidebarMenu>
             {projects.map((p) => {
-              const href =
-                `/${workspaceSlug}/projects/${p.id}` as import("next").Route;
+              const href = `/${workspaceSlug}/projects/${p.id}` as Route;
               return (
                 <SidebarMenuItem key={p.id}>
                   <SidebarMenuButton

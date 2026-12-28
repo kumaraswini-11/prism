@@ -46,7 +46,6 @@ export type FilterBarData = {
   members: {
     userId: string;
     name: string;
-    email: string;
     image: string | null;
   }[];
   labels: { id: string; name: string; color: string }[];
@@ -128,12 +127,11 @@ export function IssueFilterBar({ data }: { data: FilterBarData }) {
         name: member.name,
         marker: (
           <GenericAvatar
-            className="size-4"
+            size="xs"
             name={member.name}
             src={member.image ?? undefined}
           />
         ),
-        secondary: member.email,
       })),
       isSelected: (id) => (filters.assignee ?? []).includes(id),
       onToggle: (id) => toggleIn("assignee", id),

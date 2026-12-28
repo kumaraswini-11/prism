@@ -29,6 +29,13 @@ export function CreateWorkspaceForm() {
     defaultValues: { name: "", slug: "" },
   });
 
+  function deriveSlug(name: string) {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
   async function onSubmit(values: CreateWorkspaceValues) {
     const { data, error } = await organization.create({
       name: values.name,
@@ -58,7 +65,17 @@ export function CreateWorkspaceForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            if (!form.getValues("slug") && form.getValues("name")) {
+              form.setValue("slug", deriveSlug(form.getValues("name")), {
+                shouldValidate: false,
+              });
+            }
+            void form.handleSubmit(onSubmit)(event);
+          }}
+        >
           <FieldGroup>
             <FormField
               control={form.control}
@@ -76,14 +93,9 @@ export function CreateWorkspaceForm() {
                     // Slug mirrors the name until the user edits it
                     // manually — derivation is a convenience, not a lock.
                     if (!form.getValues("slug")) {
-                      form.setValue(
-                        "slug",
-                        field.value
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, "-")
-                          .replace(/^-+|-+$/g, ""),
-                        { shouldValidate: false },
-                      );
+                      form.setValue("slug", deriveSlug(field.value), {
+                        shouldValidate: false,
+                      });
                     }
                   }}
                 />

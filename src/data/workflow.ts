@@ -5,7 +5,10 @@ import { cache } from "react";
 
 import { db } from "@/db";
 import { workflowState } from "@/db/schema";
-import { WORKFLOW_CATEGORY_ORDER } from "@/lib/workflow-categories";
+import {
+  WORKFLOW_CATEGORY_ORDER,
+  type WorkflowCategory,
+} from "@/lib/workflow-categories";
 
 // Display order of the fixed categories — the enum order is the pipeline
 // order, and sorting here rather than in SQL keeps the rank legible. States
@@ -19,12 +22,8 @@ export function sortWorkflowStates<
 >(states: T[]): T[] {
   return [...states].sort((a, b) => {
     const categoryDiff =
-      CATEGORY_ORDER.indexOf(
-        a.category as import("@/lib/workflow-categories").WorkflowCategory,
-      ) -
-      CATEGORY_ORDER.indexOf(
-        b.category as import("@/lib/workflow-categories").WorkflowCategory,
-      );
+      CATEGORY_ORDER.indexOf(a.category as WorkflowCategory) -
+      CATEGORY_ORDER.indexOf(b.category as WorkflowCategory);
     if (categoryDiff !== 0) {
       return categoryDiff;
     }

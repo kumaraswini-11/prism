@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import {
   createCommentAction,
@@ -12,6 +12,7 @@ import { InlineDeleteConfirmation } from "@/components/inline-delete-confirmatio
 import { Button } from "@/components/shadcn-ui/button";
 import { Textarea } from "@/components/shadcn-ui/textarea";
 import { describeEvent } from "@/features/activity/describe-event";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 export type TimelineEvent = {
   kind: "event";
@@ -45,33 +46,28 @@ export function IssueTimeline({
   workspaceSlug,
   issueId,
   entries,
+  hasMoreComments = false,
   currentUserId,
 }: {
   workspaceSlug: string;
   issueId: string;
   entries: (TimelineEvent | TimelineComment)[];
+  hasMoreComments?: boolean;
   currentUserId: string;
 }) {
   const [body, setBody] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   function post() {
     if (body.trim().length === 0) {
       return;
     }
-    setError(null);
-    startTransition(async () => {
-      const result = await createCommentAction(workspaceSlug, {
-        issueId,
-        body,
-      });
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setBody("");
-    });
+    run(
+      () => createCommentAction(workspaceSlug, { issueId, body }),
+      () => setBody(""),
+    );
   }
 
   return (
@@ -85,7 +81,7 @@ export function IssueTimeline({
                 <GenericAvatar
                   name={entry.authorName ?? "?"}
                   src={entry.authorImage ?? undefined}
-                  className="size-6"
+                  size="sm"
                 />
                 <span className="text-sm font-medium">
                   {entry.authorName ?? "A former member"}
@@ -134,6 +130,12 @@ export function IssueTimeline({
         )}
       </ol>
 
+      {hasMoreComments ? (
+        <p className="text-xs text-muted-foreground">
+          Showing the earliest 200 comments on this issue.
+        </p>
+      ) : null}
+
       <div className="space-y-2">
         <Textarea
           value={body}
@@ -172,8 +174,9 @@ function CommentDeleteControl({
   commentId: string;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   return (
     <span className="ml-auto inline-flex items-center gap-1">
@@ -188,14 +191,10 @@ function CommentDeleteControl({
         onConfirmingChange={setConfirming}
         isPending={isPending}
         onConfirm={() => {
-          setError(null);
-          startTransition(async () => {
-            const result = await deleteCommentAction(workspaceSlug, commentId);
-            if ("error" in result) {
-              setError(result.error);
-              setConfirming(false);
-            }
-          });
+          run(
+            () => deleteCommentAction(workspaceSlug, commentId),
+            () => setConfirming(false),
+          );
         }}
       />
     </span>

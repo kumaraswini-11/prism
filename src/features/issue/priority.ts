@@ -7,50 +7,39 @@ import {
   SignalMedium,
 } from "lucide-react";
 
-// THE priority definition — the single source of truth for the scale.
-// Value is the stored integer, label the display copy, icon the glyph
-// language (Linear's: signal bars for high/medium/low, alert octagon for
-// urgent, ellipsis for unset), color the optional hue — urgent is the only
-// one that carries attention color because attention is what urgency means.
-// Every consumer (rows, rails, dialogs, filters) derives from this array;
-// adding or rewording a level is a data change in exactly one place.
+import { PRIORITY_LEVELS, type PriorityValue } from "@/lib/priority";
+
+export { PRIORITY_LABELS, PRIORITY_OPTIONS } from "@/lib/priority";
+
+// Visual icon/color mapping for the canonical priority vocabulary in
+// `@/lib/priority`. Urgent is the only level with attention color.
 export type PriorityDefinition = {
-  value: number;
+  value: PriorityValue;
   label: string;
   icon: LucideIcon;
   color?: string;
 };
 
-const NO_PRIORITY: PriorityDefinition = {
-  value: 0,
-  label: "No priority",
-  icon: Ellipsis,
+const PRIORITY_VISUALS: Record<
+  PriorityValue,
+  { icon: LucideIcon; color?: string }
+> = {
+  0: { icon: Ellipsis },
+  1: { icon: OctagonAlert, color: "var(--priority-urgent)" },
+  2: { icon: SignalHigh },
+  3: { icon: SignalMedium },
+  4: { icon: SignalLow },
 };
 
-export const PRIORITIES: readonly PriorityDefinition[] = [
-  NO_PRIORITY,
-  {
-    value: 1,
-    label: "Urgent",
-    icon: OctagonAlert,
-    color: "var(--priority-urgent)",
-  },
-  { value: 2, label: "High", icon: SignalHigh },
-  { value: 3, label: "Medium", icon: SignalMedium },
-  { value: 4, label: "Low", icon: SignalLow },
-] as const;
+export const PRIORITIES: readonly PriorityDefinition[] = PRIORITY_LEVELS.map(
+  (entry) => ({
+    ...entry,
+    ...PRIORITY_VISUALS[entry.value],
+  }),
+);
+
+const NO_PRIORITY = PRIORITIES[0] as PriorityDefinition;
 
 export function priorityDefinition(value: number): PriorityDefinition {
   return PRIORITIES.find((entry) => entry.value === value) ?? NO_PRIORITY;
 }
-
-export const PRIORITY_LABELS: Record<number, string> = Object.fromEntries(
-  PRIORITIES.map((entry) => [entry.value, entry.label]),
-);
-
-// The Select-shaped projection — every picker needs {value, label} pairs in
-// canonical order; deriving them per-consumer was the duplication smell.
-export const PRIORITY_OPTIONS = PRIORITIES.map((entry) => ({
-  value: String(entry.value),
-  label: entry.label,
-}));

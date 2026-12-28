@@ -2,25 +2,18 @@ import "server-only";
 
 import { and, eq, ne, sql } from "drizzle-orm";
 
+import {
+  assertTeamInWorkspace,
+  isUniqueViolation,
+  validateNameAndColor,
+} from "@/data/_guards";
 import { auditEventInsert } from "@/data/audit";
 import { DomainValidationError } from "@/data/errors";
 import { db } from "@/db";
-import { label, teamSettings } from "@/db/schema";
-
-function uniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: string }).code === "23505"
-  );
-}
+import { label } from "@/db/schema";
 
 function validateLabelInput(name: string, color: string) {
-  const trimmedName = name.trim();
-  if (!trimmedName) throw new DomainValidationError("A label needs a name.");
-  if (!/^#[0-9A-Fa-f]{6}$/.test(color))
-    throw new DomainValidationError("Choose a valid hex color.");
-  return { name: trimmedName, color: color.toUpperCase() };
+  return validateNameAndColor(name, color, "A label needs a name.");
 }
 
 async function assertScope(input: {
@@ -28,20 +21,9 @@ async function assertScope(input: {
   teamId: string | null;
 }) {
   if (!input.teamId) return;
-  const rows = await db
-    .select({ teamId: teamSettings.teamId })
-    .from(teamSettings)
-    .where(
-      and(
-        eq(teamSettings.organizationId, input.organizationId),
-        eq(teamSettings.teamId, input.teamId),
-      ),
-    )
-    .limit(1);
-  if (!rows[0])
-    throw new DomainValidationError(
-      "That team does not belong to this workspace.",
-    );
+  await assertTeamInWorkspace(input.organizationId, input.teamId, {
+    allowArchived: true,
+  });
 }
 
 async function assertNameAvailable(input: {
@@ -101,7 +83,7 @@ export async function createLabel(input: {
       }),
     ]);
   } catch (error) {
-    if (uniqueViolation(error))
+    if (isUniqueViolation(error))
       throw new DomainValidationError(
         "A label with this name already exists here.",
       );
@@ -163,7 +145,7 @@ export async function updateLabel(input: {
       }),
     ]);
   } catch (error) {
-    if (uniqueViolation(error))
+    if (isUniqueViolation(error))
       throw new DomainValidationError(
         "A label with this name already exists here.",
       );

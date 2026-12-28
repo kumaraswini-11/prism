@@ -30,8 +30,8 @@ import {
   type EditProjectValues,
   editProjectSchema,
 } from "@/features/project/schemas";
+import { useEntityIdentityPicker } from "@/hooks/use-entity-identity-picker";
 import { actionSubmit } from "@/lib/action-submit";
-import { defaultEntityIdentity } from "@/lib/entity-icon";
 import { PROJECT_STATUS_OPTIONS, PROJECT_STATUSES } from "@/lib/project-status";
 
 // Edit-everything in one dialog — the lifecycle fields the create dialog
@@ -95,16 +95,8 @@ export function EditProjectDialog({
     ...members.map((member) => ({ value: member.id, label: member.name })),
   ];
 
-  // Identity starts unset and the tile previews the name-derived suggestion;
-  // the first manual pick freezes BOTH halves so the other stops drifting
-  // with the name — one choice never silently rewrites the other later.
-  const watchedName = form.watch("name");
-  const pickedIcon = form.watch("icon");
-  const pickedColor = form.watch("color");
-  const identity =
-    pickedIcon && pickedColor
-      ? { icon: pickedIcon, color: pickedColor }
-      : defaultEntityIdentity(watchedName ?? "");
+  const { watchedName, identity, onIdentityChange } =
+    useEntityIdentityPicker(form);
 
   return (
     <Dialog
@@ -151,10 +143,7 @@ export function EditProjectDialog({
                   icon={identity.icon}
                   color={identity.color}
                   name={watchedName || "?"}
-                  onChange={(next) => {
-                    form.setValue("icon", next.icon, { shouldDirty: true });
-                    form.setValue("color", next.color, { shouldDirty: true });
-                  }}
+                  onChange={onIdentityChange}
                 />
                 <Input {...field} className="flex-1" />
               </div>

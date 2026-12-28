@@ -1,4 +1,5 @@
 import { FolderKanban } from "lucide-react";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -7,10 +8,17 @@ import { EntityIcon } from "@/components/entity-icon";
 import { GenericAvatar } from "@/components/generic-avatar";
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceProjectSummaries } from "@/data/project";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import {
+  hasWorkspacePermission,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { formatDateShort } from "@/lib/date";
 import { PROJECT_STATUS_LABELS } from "@/lib/project-status";
+
+export const metadata: Metadata = {
+  title: "Projects",
+};
 
 async function ProjectsContent({
   params,
@@ -19,13 +27,18 @@ async function ProjectsContent({
 }) {
   const { workspaceSlug } = await params;
   const workspace = await requireWorkspaceAccess(workspaceSlug);
-  const projects = await getWorkspaceProjectSummaries(workspace.id);
+  const [projects, canCreateProject] = await Promise.all([
+    getWorkspaceProjectSummaries(workspace.id),
+    hasWorkspacePermission(workspace.id, "project", "create"),
+  ]);
 
   return (
     <div className="flex flex-col gap-4 py-2">
       <header className="flex items-center justify-between">
         <h1 className="text-base font-semibold">Projects</h1>
-        <CreateProjectDialog workspaceSlug={workspaceSlug} />
+        {canCreateProject ? (
+          <CreateProjectDialog workspaceSlug={workspaceSlug} />
+        ) : null}
       </header>
       {projects.length === 0 ? (
         <EmptyState
@@ -38,9 +51,7 @@ async function ProjectsContent({
           {projects.map((project) => (
             <li key={project.id}>
               <Link
-                href={
-                  `/${workspaceSlug}/projects/${project.id}` as import("next").Route
-                }
+                href={`/${workspaceSlug}/projects/${project.id}` as Route}
                 className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50"
               >
                 <EntityIcon

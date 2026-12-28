@@ -22,7 +22,7 @@ import {
 import {
   WorkflowStateControls,
   WorkflowStateFormDialog,
-} from "@/features/settings/components/workflow-management";
+} from "@/features/team/components/workflow-management";
 import { CONFIGURABLE_WORKFLOW_CATEGORIES } from "@/lib/workflow-categories";
 
 type WorkflowStateRow = {

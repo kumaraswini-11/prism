@@ -1,4 +1,5 @@
 import { CircleCheck, FolderKanban, Repeat } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -19,7 +20,7 @@ type CycleWindow = Awaited<ReturnType<typeof getWorkspaceActiveCycleWindow>>;
 type ProjectWindow = Awaited<ReturnType<typeof getHomeProjectWindow>>;
 
 function route(href: string) {
-  return href as import("next").Route;
+  return href as Route;
 }
 
 function SectionHeader({

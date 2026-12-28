@@ -4,6 +4,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
 import { twoFactor } from "better-auth/plugins/two-factor";
+import { after } from "next/server";
 
 import { db } from "@/db";
 import { bootstrapTeamGraph, seedWorkspaceLabels } from "@/db/seed";
@@ -14,7 +15,28 @@ import {
   sendVerificationEmail,
 } from "@/lib/email";
 import { ac, roles } from "@/lib/permissions";
+import { RESERVED_SLUGS } from "@/lib/reserved-slugs";
 import { site } from "@/lib/site";
+
+const WORKSPACE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function assertValidWorkspaceSlug(slug: string | undefined) {
+  if (slug === undefined) return;
+  if (
+    slug.length < 2 ||
+    slug.length > 40 ||
+    !WORKSPACE_SLUG_PATTERN.test(slug)
+  ) {
+    throw new APIError("BAD_REQUEST", {
+      message: "Slug must be 2–40 lowercase letters, numbers, or hyphens only.",
+    });
+  }
+  if ((RESERVED_SLUGS as readonly string[]).includes(slug)) {
+    throw new APIError("BAD_REQUEST", {
+      message: "This slug is reserved.",
+    });
+  }
+}
 
 // The data layer is server-only-poisoned, and the auth CLI evaluates this
 // config's module graph when generating the schema — a static import of
@@ -93,6 +115,9 @@ export const auth = betterAuth({
 
   rateLimit: {
     enabled: true,
+    // Persistent storage is mandatory on Vercel serverless — in-memory maps
+    // reset on cold starts and do not share state across instances.
+    storage: "database",
   },
 
   hooks: {
@@ -139,14 +164,21 @@ export const auth = betterAuth({
   trustedOrigins: [env.BETTER_AUTH_URL],
 
   advanced: {
-    // Retain the promise so the fire-and-forget email above isn't dropped
-    // by the runtime; proper serverless waitUntil handling is a deployment
-    // hardening item.
+    // Use Next.js `after()` so Vercel keeps the invocation alive until
+    // fire-and-forget emails finish instead of freezing post-response.
+    // Note: `after()` is best-effort; a durable retry queue is planned for
+    // pre-launch hardening.
     backgroundTasks: {
       handler: (promise) => {
-        promise.catch((error) => {
+        const task = promise.catch((error) => {
           console.error("[auth] background task failed", error);
         });
+        try {
+          after(() => task);
+        } catch {
+          // Outside a Next.js request context (e.g., CLI probes), fall back
+          // to attaching the catch handler above.
+        }
       },
     },
   },
@@ -168,11 +200,34 @@ export const auth = betterAuth({
       // here must be mirrored on organizationClient or the client API
       // surface silently lacks team methods.
       teams: { enabled: true },
+      // Prevent unverified accounts from claiming workspaces before proving
+      // ownership of their email address.
+      allowUserToCreateOrganization: async (user) =>
+        Boolean(user.emailVerified),
       // One access controller for plugin and domain permissions alike —
       // the defaults are merged inside lib/permissions, never replaced.
       ac,
       roles,
       organizationHooks: {
+        // Server-side enforcement of slug format and reserved route names so
+        // direct calls to /api/auth/organization/* cannot shadow static routes.
+        beforeCreateOrganization: async ({ organization: org }) => {
+          assertValidWorkspaceSlug(org.slug);
+          return { data: org };
+        },
+        beforeUpdateOrganization: async ({ organization: org }) => {
+          assertValidWorkspaceSlug(org.slug);
+          return { data: org };
+        },
+        // Block pre-registration hijacking of pending workspace invitations.
+        beforeAcceptInvitation: async ({ user }) => {
+          if (!user.emailVerified) {
+            throw new APIError("FORBIDDEN", {
+              message:
+                "Please verify your email address before accepting a workspace invitation.",
+            });
+          }
+        },
         // Default teams need no manual creation here: the plugin itself
         // auto-creates one (named after the organization) atomically with
         // org creation and adds the creator as a member — verified

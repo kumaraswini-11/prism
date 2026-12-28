@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import {
@@ -17,12 +18,16 @@ import {
   getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
+import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
 import {
   MemberRows,
   PendingInvitationRows,
-} from "@/features/settings/components/member-management";
-import { RolePermissionsDialog } from "@/features/settings/components/role-permissions-dialog";
-import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
+} from "@/features/workspace/components/member-management";
+import { RolePermissionsDialog } from "@/features/workspace/components/role-permissions-dialog";
+
+export const metadata: Metadata = {
+  title: "Members",
+};
 
 async function MembersSettings({
   params,
@@ -52,6 +57,19 @@ async function MembersSettings({
     (invitation) => invitation.status === "pending",
   );
   const currentRole = await getMemberRole(workspace.id, session.user.id);
+  const canViewEmails =
+    permissions.memberUpdate ||
+    permissions.memberDelete ||
+    permissions.invitationCreate;
+  const visibleMembers = members.map((member) => ({
+    id: member.id,
+    userId: member.userId,
+    name: member.name,
+    email:
+      canViewEmails || member.userId === session.user.id ? member.email : null,
+    image: member.image,
+    role: member.role,
+  }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -106,7 +124,7 @@ async function MembersSettings({
         <CardContent>
           <MemberRows
             slug={slug}
-            members={members}
+            members={visibleMembers}
             currentUserId={session.user.id}
             currentRole={currentRole}
             canUpdate={permissions.memberUpdate}

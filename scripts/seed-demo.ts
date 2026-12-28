@@ -1715,6 +1715,13 @@ async function wipe() {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    console.error(
+      "Refusing to run destructive demo seed when NODE_ENV=production.",
+    );
+    process.exit(1);
+  }
+
   if (!process.argv.includes("--reset")) {
     console.error(
       "Refusing to run without --reset. This script wipes the entire database\n" +

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { saveViewAction } from "@/app/(workspace)/[workspaceSlug]/teams/actions";
+import { saveViewAction } from "@/app/(workspace)/[workspaceSlug]/issues/actions";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/shadcn-ui/button";
 import {

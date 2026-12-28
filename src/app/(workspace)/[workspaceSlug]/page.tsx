@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
@@ -7,9 +8,16 @@ import { getWorkspaceActiveCycleWindow } from "@/data/cycle";
 import { getHomeAssignedIssues } from "@/data/issue";
 import { getHomeProjectWindow } from "@/data/project";
 import { getWorkspaceTeams } from "@/data/team";
-import { requireWorkspaceAccess } from "@/data/workspace";
+import {
+  countWorkspaceMembers,
+  requireWorkspaceAccess,
+} from "@/data/workspace";
 import { ActivityFeed } from "@/features/workspace/components/activity-feed";
 import { WorkspaceHomeDashboard } from "@/features/workspace/components/workspace-home-dashboard";
+
+export const metadata: Metadata = {
+  title: "Home",
+};
 
 // cacheComponents: request-time access lives inside Suspense — the shell
 // prerenders, the workspace content streams in.
@@ -23,13 +31,15 @@ async function WorkspaceHome({
   const { workspaceSlug: slug } = await params;
   const workspace = await requireWorkspaceAccess(slug);
   const session = await requireSession();
-  const [teams, assigned, cycles, projects, activity] = await Promise.all([
-    getWorkspaceTeams(workspace.id),
-    getHomeAssignedIssues(workspace.id, session.user.id),
-    getWorkspaceActiveCycleWindow(workspace.id),
-    getHomeProjectWindow(workspace.id),
-    getRecentActivity(workspace.id),
-  ]);
+  const [memberCount, teams, assigned, cycles, projects, activity] =
+    await Promise.all([
+      countWorkspaceMembers(workspace.id),
+      getWorkspaceTeams(workspace.id),
+      getHomeAssignedIssues(workspace.id, session.user.id),
+      getWorkspaceActiveCycleWindow(workspace.id),
+      getHomeProjectWindow(workspace.id),
+      getRecentActivity(workspace.id),
+    ]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -38,8 +48,7 @@ async function WorkspaceHome({
           {workspace.name}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {workspace.members.length}{" "}
-          {workspace.members.length === 1 ? "member" : "members"} ·{" "}
+          {memberCount} {memberCount === 1 ? "member" : "members"} ·{" "}
           {teams.length} {teams.length === 1 ? "team" : "teams"}
         </p>
       </div>

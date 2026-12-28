@@ -1,26 +1,9 @@
 import { z } from "zod";
 
 import { INVITABLE_WORKSPACE_ROLES } from "@/lib/permissions";
+import { RESERVED_SLUGS } from "@/lib/reserved-slugs";
 
-// Static routes win over [workspaceSlug] in the router, so a workspace
-// claiming one of these slugs would either shadow or break real routes.
-// This list must grow whenever a root-level static route is added.
-export const RESERVED_SLUGS = [
-  "api",
-  "sign-in",
-  "sign-up",
-  "forgot-password",
-  "reset-password",
-  "accept-invitation",
-  "onboarding",
-  "home",
-  "inbox",
-  "my-work",
-  "search",
-  "settings",
-  "two-factor",
-  "new",
-] as const;
+export { RESERVED_SLUGS };
 
 export const createWorkspaceSchema = z.object({
   name: z
@@ -35,7 +18,7 @@ export const createWorkspaceSchema = z.object({
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
       "Lowercase letters, numbers, and hyphens only",
     )
-    .refine((slug) => !RESERVED_SLUGS.includes(slug as never), {
+    .refine((slug) => !(RESERVED_SLUGS as readonly string[]).includes(slug), {
       message: "This slug is reserved",
     }),
 });

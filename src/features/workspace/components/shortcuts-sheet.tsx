@@ -10,7 +10,8 @@ import {
   DialogTitle,
 } from "@/components/shadcn-ui/dialog";
 import { Kbd } from "@/components/shadcn-ui/kbd";
-import { SHORTCUTS, SHORTCUTS_EVENT } from "@/features/workspace/shortcuts";
+import { SHORTCUTS } from "@/features/workspace/shortcuts";
+import { SHORTCUTS_EVENT } from "@/lib/workspace-events";
 
 // The reference sheet — a lookup overlay, not a destination. It opens over
 // whatever the user is doing (`?` from anywhere, or the palette's entry),

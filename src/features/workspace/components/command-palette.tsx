@@ -12,9 +12,10 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { searchWorkspaceIssuesAction } from "@/app/(workspace)/[workspaceSlug]/actions";
 import {
@@ -26,13 +27,14 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandShortcut,
 } from "@/components/shadcn-ui/command";
 import { Kbd } from "@/components/shadcn-ui/kbd";
 import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
-import { SHORTCUTS_EVENT } from "@/features/workspace/shortcuts";
+import { SHORTCUTS_EVENT } from "@/lib/workspace-events";
 
 type SearchResult = {
   id: string;
@@ -52,16 +54,22 @@ type SearchResult = {
 export function CommandPalette({
   workspaceSlug,
   teams,
+  canCreateProject,
+  canCreateTeam,
 }: {
   workspaceSlug: string;
   teams: { id: string; name: string; key: string }[];
+  canCreateProject: boolean;
+  canCreateTeam: boolean;
 }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const searchSeqRef = useRef(0);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
   // ⌘ vs Ctrl is platform truth the server cannot know — resolve after
@@ -84,13 +92,26 @@ export function CommandPalette({
   }, []);
 
   useEffect(() => {
+    const seq = ++searchSeqRef.current;
     if (!query.trim()) {
       setResults([]);
+      setSearchError(null);
       return;
     }
     const handle = setTimeout(() => {
       startTransition(async () => {
-        setResults(await searchWorkspaceIssuesAction(workspaceSlug, query));
+        try {
+          const next = await searchWorkspaceIssuesAction(workspaceSlug, query);
+          if (searchSeqRef.current === seq) {
+            setResults(next);
+            setSearchError(null);
+          }
+        } catch {
+          if (searchSeqRef.current === seq) {
+            setResults([]);
+            setSearchError("Search failed. Try again.");
+          }
+        }
       });
     }, 250);
     return () => clearTimeout(handle);
@@ -99,7 +120,7 @@ export function CommandPalette({
   function go(href: string) {
     setOpen(false);
     setQuery("");
-    router.push(href as import("next").Route);
+    router.push(href as Route);
   }
 
   const destinations = [
@@ -154,7 +175,11 @@ export function CommandPalette({
           />
           <CommandList>
             <CommandEmpty>
-              {isPending ? "Searching…" : "Nothing found."}
+              {isPending
+                ? "Searching…"
+                : searchError
+                  ? searchError
+                  : "Nothing found."}
             </CommandEmpty>
             {results.length > 0 ? (
               <CommandGroup heading="Issues">
@@ -178,34 +203,42 @@ export function CommandPalette({
                     <span className="min-w-0 flex-1 truncate">
                       {issue.title}
                     </span>
-                    <PriorityIcon priority={issue.priority} />
+                    <CommandShortcut className="flex shrink-0 items-center">
+                      <PriorityIcon priority={issue.priority} />
+                    </CommandShortcut>
                   </CommandItem>
                 ))}
               </CommandGroup>
             ) : null}
             {results.length > 0 ? <CommandSeparator /> : null}
-            <CommandGroup heading="Create">
-              <CommandItem
-                value="New project"
-                onSelect={() => {
-                  setOpen(false);
-                  setProjectDialogOpen(true);
-                }}
-              >
-                <FolderPlus aria-hidden />
-                <span>New project</span>
-              </CommandItem>
-              <CommandItem
-                value="New team"
-                onSelect={() => {
-                  setOpen(false);
-                  setTeamDialogOpen(true);
-                }}
-              >
-                <UsersRound aria-hidden />
-                <span>New team</span>
-              </CommandItem>
-            </CommandGroup>
+            {canCreateProject || canCreateTeam ? (
+              <CommandGroup heading="Create">
+                {canCreateProject ? (
+                  <CommandItem
+                    value="New project"
+                    onSelect={() => {
+                      setOpen(false);
+                      setProjectDialogOpen(true);
+                    }}
+                  >
+                    <FolderPlus aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">New project</span>
+                  </CommandItem>
+                ) : null}
+                {canCreateTeam ? (
+                  <CommandItem
+                    value="New team"
+                    onSelect={() => {
+                      setOpen(false);
+                      setTeamDialogOpen(true);
+                    }}
+                  >
+                    <UsersRound aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">New team</span>
+                  </CommandItem>
+                ) : null}
+              </CommandGroup>
+            ) : null}
             <CommandGroup heading="Go to">
               {destinations.map((item) => (
                 <CommandItem
@@ -214,9 +247,11 @@ export function CommandPalette({
                   onSelect={() => go(item.href)}
                 >
                   <item.icon aria-hidden />
-                  <span>{item.title}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.title}</span>
                   {item.chord ? (
-                    <Kbd className="ml-auto">{item.chord}</Kbd>
+                    <CommandShortcut className="shrink-0">
+                      <Kbd>{item.chord}</Kbd>
+                    </CommandShortcut>
                   ) : null}
                 </CommandItem>
               ))}
@@ -232,10 +267,10 @@ export function CommandPalette({
                     }
                   >
                     <Inbox aria-hidden />
-                    <span>{team.name}</span>
-                    <span className="ml-auto text-xs text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate">{team.name}</span>
+                    <CommandShortcut className="shrink-0 tracking-wider">
                       {team.key}
-                    </span>
+                    </CommandShortcut>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -249,8 +284,12 @@ export function CommandPalette({
                 }}
               >
                 <SunMoon aria-hidden />
-                <span>Toggle light/dark theme</span>
-                <Kbd className="ml-auto">{isMac ? "⇧⌘L" : "Ctrl ⇧ L"}</Kbd>
+                <span className="min-w-0 flex-1 truncate">
+                  Toggle light/dark theme
+                </span>
+                <CommandShortcut className="shrink-0">
+                  <Kbd>{isMac ? "⇧⌘L" : "Ctrl ⇧ L"}</Kbd>
+                </CommandShortcut>
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading="Help">
@@ -262,23 +301,31 @@ export function CommandPalette({
                 }}
               >
                 <Keyboard aria-hidden />
-                <span>Keyboard shortcuts</span>
-                <Kbd className="ml-auto">?</Kbd>
+                <span className="min-w-0 flex-1 truncate">
+                  Keyboard shortcuts
+                </span>
+                <CommandShortcut className="shrink-0">
+                  <Kbd>?</Kbd>
+                </CommandShortcut>
               </CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>
       </CommandDialog>
-      <CreateProjectDialog
-        workspaceSlug={workspaceSlug}
-        open={projectDialogOpen}
-        onOpenChange={setProjectDialogOpen}
-      />
-      <CreateTeamDialog
-        workspaceSlug={workspaceSlug}
-        open={teamDialogOpen}
-        onOpenChange={setTeamDialogOpen}
-      />
+      {canCreateProject ? (
+        <CreateProjectDialog
+          workspaceSlug={workspaceSlug}
+          open={projectDialogOpen}
+          onOpenChange={setProjectDialogOpen}
+        />
+      ) : null}
+      {canCreateTeam ? (
+        <CreateTeamDialog
+          workspaceSlug={workspaceSlug}
+          open={teamDialogOpen}
+          onOpenChange={setTeamDialogOpen}
+        />
+      ) : null}
     </>
   );
 }

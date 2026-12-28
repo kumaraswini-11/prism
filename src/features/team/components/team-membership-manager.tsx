@@ -25,19 +25,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 type TeamMember = {
   teamId: string;
   userId: string;
   name: string;
-  email: string;
+  email: string | null;
   image: string | null;
 };
 type WorkspaceMember = {
   userId: string;
   name: string;
-  email: string;
   image: string | null;
 };
 
@@ -56,7 +55,7 @@ export function TeamMembershipManager({
   canUpdate: boolean;
   canRemove: boolean;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [confirmingUserId, setConfirmingUserId] = useState<string | null>(null);
   const memberIds = new Set(members.map((member) => member.userId));
   const available = workspaceMembers.filter(
@@ -121,7 +120,9 @@ export function TeamMembershipManager({
               </ItemMedia>
               <ItemContent>
                 <ItemTitle>{member.name}</ItemTitle>
-                <ItemDescription>{member.email}</ItemDescription>
+                {member.email ? (
+                  <ItemDescription>{member.email}</ItemDescription>
+                ) : null}
               </ItemContent>
               {canRemove ? (
                 <ItemActions>
@@ -134,11 +135,13 @@ export function TeamMembershipManager({
                     label="Remove"
                     confirmLabel="Confirm remove"
                     onConfirm={() =>
-                      run(() =>
-                        removeTeamMemberAction(slug, {
-                          teamId,
-                          userId: member.userId,
-                        }),
+                      run(
+                        () =>
+                          removeTeamMemberAction(slug, {
+                            teamId,
+                            userId: member.userId,
+                          }),
+                        () => setConfirmingUserId(null),
                       )
                     }
                   />

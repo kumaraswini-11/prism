@@ -114,7 +114,7 @@ export function WorkspaceSidebarSkeleton() {
             {group > 0 ? <Skeleton className="mx-2 mb-1 h-3 w-12" /> : null}
             <SidebarGroupContent>
               <SidebarMenu>
-                {["a", "b", "c"].slice(0, count).map((suffix) => (
+                {["a", "b", "c", "d"].slice(0, count).map((suffix) => (
                   <SidebarMenuItem key={`${id}-${suffix}`}>
                     <SidebarMenuSkeleton showIcon />
                   </SidebarMenuItem>

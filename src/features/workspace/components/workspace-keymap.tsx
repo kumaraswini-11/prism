@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect } from "react";
@@ -81,9 +82,7 @@ export function WorkspaceKeymap({ workspaceSlug }: { workspaceSlug: string }) {
         );
         if (destination?.suffix !== undefined) {
           event.preventDefault();
-          router.push(
-            `/${workspaceSlug}${destination.suffix}` as import("next").Route,
-          );
+          router.push(`/${workspaceSlug}${destination.suffix}` as Route);
         }
         return;
       }

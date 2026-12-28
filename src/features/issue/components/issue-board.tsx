@@ -14,7 +14,7 @@ import {
   IssueBoardCard,
 } from "@/features/issue/components/issue-board-card";
 import { StateIcon } from "@/features/issue/components/state-icon";
-import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
+import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 // The issue board is a thin domain adapter over the generic kanban
 // primitive. It owns everything the primitive deliberately does not:
@@ -61,6 +61,10 @@ export function IssueBoard({
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  // Track the latest move sequence per issue so a failed older drag never
+  // clobbers a newer optimistic move on the same or another card.
+  const moveSeqRef = useRef(0);
+  const lastMoveByIssueRef = useRef(new Map<string, number>());
 
   const applyMove = useCallback(
     (
@@ -68,32 +72,63 @@ export function IssueBoard({
       targetStateId: string,
       anchor: { beforeKey: string | null; afterKey: string | null },
     ) => {
-      const snapshot = itemsRef.current;
-      const orderKey = generateKeyBetween(anchor.beforeKey, anchor.afterKey);
-      setItems(
-        itemsRef.current.map((item) =>
+      let orderKey: string;
+      try {
+        orderKey = generateKeyBetween(anchor.beforeKey, anchor.afterKey);
+      } catch {
+        toast.add({
+          title: "Couldn't move the issue",
+          description:
+            "Those ordering keys collided. Refresh the board or move above/below a different issue.",
+        });
+        return;
+      }
+
+      const previousItem = itemsRef.current.find((item) => item.id === issueId);
+      if (!previousItem) return;
+      const moveSeq = ++moveSeqRef.current;
+      lastMoveByIssueRef.current.set(issueId, moveSeq);
+
+      const rollbackItem = () => {
+        if (lastMoveByIssueRef.current.get(issueId) !== moveSeq) return;
+        setItems((current) =>
+          current.map((item) => (item.id === issueId ? previousItem : item)),
+        );
+      };
+
+      setItems((current) =>
+        current.map((item) =>
           item.id === issueId
             ? { ...item, stateId: targetStateId, orderKey }
             : item,
         ),
       );
-      void reorderIssueAction(workspaceSlug, {
+
+      reorderIssueAction(workspaceSlug, {
         issueId,
         stateId: targetStateId,
         beforeKey: anchor.beforeKey,
         afterKey: anchor.afterKey,
-      }).then((result) => {
-        if ("error" in result && result.error) {
-          setItems(snapshot);
+      })
+        .then((result) => {
+          if ("error" in result && result.error) {
+            rollbackItem();
+            toast.add({
+              title: "Couldn't move the issue",
+              description:
+                typeof result.error === "string"
+                  ? result.error
+                  : "The move was not saved.",
+            });
+          }
+        })
+        .catch(() => {
+          rollbackItem();
           toast.add({
             title: "Couldn't move the issue",
-            description:
-              typeof result.error === "string"
-                ? result.error
-                : "The move was not saved.",
+            description: "Network error — the move was not saved.",
           });
-        }
-      });
+        });
     },
     [workspaceSlug],
   );
@@ -112,7 +147,17 @@ export function IssueBoard({
       // No-op guard: simulate the ordering and compare — position noise in
       // the audit log is a real cost, and drops that change nothing visible
       // must not write.
-      const orderKey = generateKeyBetween(beforeKey, afterKey);
+      let orderKey: string;
+      try {
+        orderKey = generateKeyBetween(beforeKey, afterKey);
+      } catch {
+        toast.add({
+          title: "Couldn't move the issue",
+          description:
+            "Those ordering keys collided. Refresh the board or move above/below a different issue.",
+        });
+        return;
+      }
       const simulated = itemsRef.current.map((item) =>
         item.id === event.itemId
           ? { ...item, stateId: event.columnId, orderKey }
@@ -154,6 +199,7 @@ export function IssueBoard({
   return (
     <Kanban
       className="min-h-0 flex-1"
+      columnClassName="w-72"
       columns={states}
       items={items}
       columnOf={(item) => item.stateId}

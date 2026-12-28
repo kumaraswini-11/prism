@@ -42,12 +42,13 @@ import {
 } from "@/components/shadcn-ui/select";
 import { Separator } from "@/components/shadcn-ui/separator";
 import { toast } from "@/components/shadcn-ui/toast";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { PasswordInput } from "@/features/auth/components/password-input";
 import {
   changePasswordSchema,
   profileSchema,
   reauthenticateSchema,
 } from "@/features/settings/schemas";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { actionSubmit } from "@/lib/action-submit";
 import { signIn, signOut } from "@/lib/auth-client";
 import { formatTimestampDateTime } from "@/lib/date";
@@ -202,11 +203,7 @@ export function PasswordChangeDialog() {
               label="Current password"
             >
               {(field) => (
-                <Input
-                  {...field}
-                  type="password"
-                  autoComplete="current-password"
-                />
+                <PasswordInput {...field} autoComplete="current-password" />
               )}
             </FormField>
             <FormField
@@ -216,7 +213,7 @@ export function PasswordChangeDialog() {
               description="Use at least 8 characters."
             >
               {(field) => (
-                <Input {...field} type="password" autoComplete="new-password" />
+                <PasswordInput {...field} autoComplete="new-password" />
               )}
             </FormField>
             <FormField
@@ -225,7 +222,7 @@ export function PasswordChangeDialog() {
               label="Confirm new password"
             >
               {(field) => (
-                <Input {...field} type="password" autoComplete="new-password" />
+                <PasswordInput {...field} autoComplete="new-password" />
               )}
             </FormField>
           </FieldGroup>
@@ -273,7 +270,26 @@ export function SessionReauthentication({
 
   async function signInAgain() {
     setIsFreshSignInPending(true);
-    await signOut();
+    try {
+      const { error } = await signOut();
+      if (error) {
+        setIsFreshSignInPending(false);
+        toast.add({
+          title: "Could not sign out",
+          description: error.message ?? "Try again.",
+          type: "error",
+        });
+        return;
+      }
+    } catch {
+      setIsFreshSignInPending(false);
+      toast.add({
+        title: "Could not sign out",
+        description: "Network error — try again.",
+        type: "error",
+      });
+      return;
+    }
     const callbackUrl = `${window.location.pathname}${window.location.search}`;
     router.push(
       `/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}` as Parameters<
@@ -337,11 +353,7 @@ export function SessionReauthentication({
               label="Current password"
             >
               {(field) => (
-                <Input
-                  {...field}
-                  type="password"
-                  autoComplete="current-password"
-                />
+                <PasswordInput {...field} autoComplete="current-password" />
               )}
             </FormField>
           </FieldGroup>
@@ -471,12 +483,12 @@ export function SessionControls({ sessions }: { sessions: AccountSession[] }) {
     error: revokeError,
     isPending: isRevoking,
     run: runRevoke,
-  } = useSettingsAction();
+  } = useActionMutation();
   const {
     error: revokeAllError,
     isPending: isRevokingAll,
     run: runRevokeAll,
-  } = useSettingsAction();
+  } = useActionMutation();
   const [confirmingRevokeAll, setConfirmingRevokeAll] = useState(false);
   const current = sessions.find((session) => session.isCurrent);
   const others = sessions.filter((session) => !session.isCurrent);

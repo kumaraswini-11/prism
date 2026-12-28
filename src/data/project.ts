@@ -14,8 +14,7 @@ import {
 } from "drizzle-orm";
 import { cache } from "react";
 
-import { auditEventInsert } from "@/data/audit";
-import { assertUserIsWorkspaceMember } from "@/data/membership";
+import { sliceWindow } from "@/data/_guards";
 import { db } from "@/db";
 import {
   issue,
@@ -302,120 +301,6 @@ export const getHomeProjectWindow = cache(
   },
 );
 
-// Mutation and audit event in one batch — the change and its record never
-// disagree (D11).
-export async function createProject({
-  organizationId,
-  actorId,
-  name,
-  description,
-  icon,
-  color,
-  leadId,
-  targetDate,
-}: {
-  organizationId: string;
-  actorId: string;
-  name: string;
-  description?: string | null;
-  icon?: string | null;
-  color?: string | null;
-  leadId?: string | null;
-  targetDate?: string | null;
-}) {
-  const id = crypto.randomUUID();
-  await assertUserIsWorkspaceMember(
-    organizationId,
-    leadId,
-    "The project lead is not a member of this workspace.",
-  );
-  await db.batch([
-    db.insert(project).values({
-      id,
-      organizationId,
-      name,
-      description: description ?? null,
-      icon: icon ?? null,
-      color: color ?? null,
-      leadId: leadId ?? null,
-      targetDate: targetDate ?? null,
-    }),
-    auditEventInsert({
-      organizationId,
-      actorId,
-      action: "project.created",
-      entityType: "project",
-      entityId: id,
-      metadata: { name },
-    }),
-  ]);
-  return { id };
-}
-
-export async function archiveProject({
-  organizationId,
-  projectId,
-  actorId,
-  name,
-}: {
-  organizationId: string;
-  projectId: string;
-  actorId: string;
-  name: string;
-}) {
-  await db.batch([
-    db
-      .update(project)
-      .set({ archivedAt: new Date() })
-      .where(
-        and(
-          eq(project.id, projectId),
-          eq(project.organizationId, organizationId),
-        ),
-      ),
-    auditEventInsert({
-      organizationId,
-      actorId,
-      action: "project.archived",
-      entityType: "project",
-      entityId: projectId,
-      metadata: { name },
-    }),
-  ]);
-}
-
-export async function unarchiveProject({
-  organizationId,
-  projectId,
-  actorId,
-  name,
-}: {
-  organizationId: string;
-  projectId: string;
-  actorId: string;
-  name: string;
-}) {
-  await db.batch([
-    db
-      .update(project)
-      .set({ archivedAt: null })
-      .where(
-        and(
-          eq(project.id, projectId),
-          eq(project.organizationId, organizationId),
-        ),
-      ),
-    auditEventInsert({
-      organizationId,
-      actorId,
-      action: "project.unarchived",
-      entityType: "project",
-      entityId: projectId,
-      metadata: { name },
-    }),
-  ]);
-}
-
 // Progress is computed, never stored — a stored copy would drift the
 // moment an issue moved, and the drift would be invisible. Done means the
 // issue sits in a completed-category state; canceled issues are excluded
@@ -458,8 +343,8 @@ export const getProjectProgress = cache(
 // Newest first — the pin is the ordering, not a flag. authorId null means
 // the author left or was removed; the update itself is project history.
 export const getProjectUpdates = cache(
-  async (organizationId: string, projectId: string) => {
-    return db
+  async (organizationId: string, projectId: string, limit = 50) => {
+    const rows = await db
       .select({
         id: projectUpdate.id,
         health: projectUpdate.health,
@@ -476,6 +361,8 @@ export const getProjectUpdates = cache(
           eq(projectUpdate.projectId, projectId),
         ),
       )
-      .orderBy(desc(projectUpdate.createdAt));
+      .orderBy(desc(projectUpdate.createdAt))
+      .limit(limit + 1);
+    return sliceWindow(rows, limit);
   },
 );

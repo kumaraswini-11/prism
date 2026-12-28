@@ -33,8 +33,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
-import { workflowStateSchema } from "@/features/settings/schemas";
+import { workflowStateSchema } from "@/features/team/schemas";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { actionSubmit } from "@/lib/action-submit";
 import { CONFIGURABLE_WORKFLOW_CATEGORIES } from "@/lib/workflow-categories";
 
@@ -165,7 +165,7 @@ export function WorkflowStateControls({
   last: boolean;
   categoryCount: number;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   return (
     <span className="flex flex-wrap items-center justify-end gap-1">

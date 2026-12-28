@@ -14,7 +14,7 @@ import { LabelBadge } from "@/features/label/components/label-badge";
 import {
   LabelFormDialog,
   LabelSettingsRow,
-} from "@/features/settings/components/label-management";
+} from "@/features/label/components/label-management";
 
 type LabelRow = {
   id: string;
