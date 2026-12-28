@@ -37,11 +37,12 @@ import { AiMessageList } from "@/features/agent/components/ai-message-list";
 import { AiModeSelect } from "@/features/agent/components/ai-mode-select";
 import { AiUpgradePanel } from "@/features/agent/components/ai-upgrade-panel";
 import { VoiceMicButton } from "@/features/agent/components/voice-mic-button";
-import type {
-  AiExecutionMode,
-  AiProposal,
-  AiThreadSummary,
-  AiUiAction,
+import {
+  type AiExecutionMode,
+  type AiProposal,
+  type AiThreadSummary,
+  type AiUiAction,
+  isUndoableAiTool,
 } from "@/features/agent/schemas";
 import {
   extractAiContext,
@@ -313,7 +314,7 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
               : (p.status as AiProposal["status"]),
           undoAvailable:
             p.status === "executed" &&
-            p.toolName === "update_issue" &&
+            isUndoableAiTool(p.toolName) &&
             Boolean(p.previousState),
         };
       }

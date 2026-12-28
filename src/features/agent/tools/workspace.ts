@@ -2,14 +2,19 @@ import "server-only";
 
 import { z } from "zod";
 
-import { writeAuditEventSafely } from "@/data/audit";
+import { getRecentActivity } from "@/data/audit";
 import { createComment } from "@/data/comment";
 import { getTeamCycles } from "@/data/cycle";
 import { getIssueByIdentifier } from "@/data/issue";
 import { getWorkspaceProjects } from "@/data/project";
 import { getTeamByKey, getWorkspaceTeams } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
-import { getWorkspaceMembers, hasWorkspacePermission } from "@/data/workspace";
+import { getWorkspaceMembers } from "@/data/workspace";
+import {
+  checkPermissionOrError,
+  logAiToolAudit,
+  untrusted,
+} from "@/features/agent/tools/helpers";
 import type {
   AgentExecutionContext,
   ToolExecutionResult,
@@ -42,13 +47,13 @@ export const openCreateDraftSchema = z.object({
 export async function runListTeams(ctx: AgentExecutionContext) {
   const teams = await getWorkspaceTeams(ctx.organizationId);
   return {
-    data: {
-      untrustedWorkspaceData: teams.map((t) => ({
+    data: untrusted(
+      teams.map((t) => ({
         key: t.key,
         name: t.name,
         memberCount: t.memberCount,
       })),
-    },
+    ),
   };
 }
 
@@ -139,14 +144,13 @@ export async function previewAddComment(
   ctx: AgentExecutionContext,
   args: z.infer<typeof addCommentToolSchema>,
 ): Promise<ToolProposalPreview | { error: string }> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "comment",
     "create",
+    "add comments",
   );
-  if (!allowed) {
-    return { error: "You don't have permission to add comments." };
-  }
+  if (denied) return { error: denied };
   const existing = await getIssueByIdentifier(
     ctx.organizationId,
     args.identifier,
@@ -177,14 +181,13 @@ export async function executeAddComment(
   args: Record<string, unknown>,
   proposalId?: string,
 ): Promise<ToolExecutionResult> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "comment",
     "create",
+    "add comments",
   );
-  if (!allowed) {
-    return { ok: false, summary: "Permission denied: comment:create." };
-  }
+  if (denied) return { ok: false, summary: denied };
   const issueId = String(args.issueId ?? "");
   const identifier = String(args.identifier ?? "");
   const body = String(args.body ?? "");
@@ -194,19 +197,13 @@ export async function executeAddComment(
     actorId: ctx.userId,
     body,
   });
-  await writeAuditEventSafely({
-    organizationId: ctx.organizationId,
-    actorId: ctx.userId,
-    actorType: "ai_agent",
-    action: "ai.tool_executed",
+  await logAiToolAudit({
+    ctx,
+    toolName: "add_comment",
     entityType: "comment",
     entityId: created.id,
-    metadata: {
-      toolName: "add_comment",
-      threadId: ctx.threadId,
-      proposalId: proposalId ?? null,
-      identifier,
-    },
+    proposalId,
+    metadata: { identifier },
   });
   return {
     ok: true,
@@ -221,6 +218,20 @@ export async function executeAddComment(
     ],
     uiActions: [{ type: "refresh" }],
     undoAvailable: false,
+  };
+}
+
+export async function runGetActivityFeed(ctx: AgentExecutionContext) {
+  const rows = await getRecentActivity(ctx.organizationId, 15);
+  return {
+    data: {
+      untrustedWorkspaceData: rows.map((row) => ({
+        action: row.action,
+        actor: row.actorName ?? row.actorType,
+        entityType: row.entityType,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    },
   };
 }
 

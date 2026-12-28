@@ -23,7 +23,10 @@ import {
   getAiModelId,
   isAiConfigured,
 } from "@/features/agent/provider";
-import { aiChatRequestSchema } from "@/features/agent/schemas";
+import {
+  type AiExecutionMode,
+  aiChatRequestSchema,
+} from "@/features/agent/schemas";
 import { buildAiSdkTools } from "@/features/agent/tools";
 
 export const maxDuration = 60;
@@ -115,7 +118,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const effectiveMode =
+  const effectiveMode: AiExecutionMode =
     parsed.data.mode === "auto_safe" &&
     entitlements.limits.allowAutoSafeMode &&
     settings.maxMode === "auto_safe"
@@ -148,7 +151,9 @@ export async function POST(request: Request) {
   const modelId = getAiModelId("fast");
 
   try {
-    const tools = buildAiSdkTools({
+    // Validation runs against the full tool set so history replay stays valid
+    // across turns even when active route-scoped domains change.
+    const toolCtx = {
       organizationId: workspace.id,
       workspaceSlug: workspace.slug,
       userId: session.user.id,
@@ -156,11 +161,12 @@ export async function POST(request: Request) {
       mode: effectiveMode,
       planKey: entitlements.planKey,
       allowedToolTiers: entitlements.limits.allowedToolTiers,
-    });
+    };
+    const allTools = buildAiSdkTools(toolCtx, { includeAll: true });
 
     const validation = await safeValidateUIMessages({
       messages: rawMessages,
-      tools,
+      tools: allTools,
     });
     if (!validation.success) {
       await releaseAiCommandQuota(workspace.id, entitlements.usage.periodKey);
@@ -178,6 +184,10 @@ export async function POST(request: Request) {
       .reverse()
       .find((m) => m.role === "user");
     const lastUserText = extractFirstText(lastUserMessage);
+    const tools = buildAiSdkTools(toolCtx, {
+      pathname: context.pathname,
+      lastUserText,
+    });
 
     if (lastUserMessage) {
       await appendAiMessage({

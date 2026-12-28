@@ -20,6 +20,21 @@ export const AI_PROPOSAL_STATUSES = [
 ] as const;
 export type AiProposalStatus = (typeof AI_PROPOSAL_STATUSES)[number];
 
+// Single source of truth for proposal tools that capture previousState and
+// support one-click Undo across server dispatch and history reload.
+export const UNDOABLE_AI_TOOLS = [
+  "update_issue",
+  "update_project",
+  "archive_project",
+  "unarchive_project",
+  "update_team_key",
+  "set_team_archived",
+] as const;
+
+export function isUndoableAiTool(toolName: string): boolean {
+  return (UNDOABLE_AI_TOOLS as readonly string[]).includes(toolName);
+}
+
 export type AiStep = {
   id: string;
   label: string;

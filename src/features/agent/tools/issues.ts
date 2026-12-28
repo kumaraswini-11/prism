@@ -2,7 +2,6 @@ import "server-only";
 
 import { z } from "zod";
 
-import { writeAuditEventSafely } from "@/data/audit";
 import {
   getAssignedIssues,
   getIssueByIdentifier,
@@ -12,17 +11,18 @@ import {
 import { createIssue, deleteIssue, updateIssue } from "@/data/issue-writes";
 import { getTeamByKey, getWorkspaceTeams } from "@/data/team";
 import { getTeamWorkflowStates } from "@/data/workflow";
-import { hasWorkspacePermission } from "@/data/workspace";
+import {
+  checkPermissionOrError,
+  logAiToolAudit,
+  resolveTeamOrError,
+  untrusted,
+} from "@/features/agent/tools/helpers";
 import type {
   AgentExecutionContext,
   ToolExecutionResult,
   ToolProposalPreview,
 } from "@/features/agent/tools/types";
 import { PRIORITY_LABELS } from "@/lib/priority";
-
-function untrusted<T>(data: T) {
-  return { untrustedWorkspaceData: data };
-}
 
 function issueHref(workspaceSlug: string, identifier: string) {
   return `/${workspaceSlug}/issues/${identifier}`;
@@ -211,18 +211,19 @@ export async function previewCreateIssue(
   ctx: AgentExecutionContext,
   args: z.infer<typeof createIssueToolSchema>,
 ): Promise<ToolProposalPreview | { error: string }> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "create",
+    "create issues",
   );
-  if (!allowed) {
-    return { error: "You don't have permission to create issues." };
-  }
-  const teamRow = await getTeamByKey(ctx.organizationId, args.teamKey);
-  if (!teamRow) {
-    return { error: `Team ${args.teamKey} was not found in this workspace.` };
-  }
+  if (denied) return { error: denied };
+  const resolvedTeam = await resolveTeamOrError(
+    ctx.organizationId,
+    args.teamKey,
+  );
+  if (!resolvedTeam.ok) return { error: resolvedTeam.error };
+  const teamRow = resolvedTeam.team;
   let stateId: string | undefined;
   let resolvedStateName: string | undefined;
   if (args.stateName) {
@@ -272,14 +273,13 @@ export async function executeCreateIssue(
   args: Record<string, unknown>,
   proposalId?: string,
 ): Promise<ToolExecutionResult> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "create",
+    "create issues",
   );
-  if (!allowed) {
-    return { ok: false, summary: "Permission denied: issue:create." };
-  }
+  if (denied) return { ok: false, summary: denied };
   const teamId = String(args.teamId ?? "");
   const teamKey = String(args.teamKey ?? "");
   const title = String(args.title ?? "");
@@ -294,19 +294,13 @@ export async function executeCreateIssue(
     stateId: typeof args.stateId === "string" ? args.stateId : undefined,
   });
   const key = `${teamKey}-${created.number}`;
-  await writeAuditEventSafely({
-    organizationId: ctx.organizationId,
-    actorId: ctx.userId,
-    actorType: "ai_agent",
-    action: "ai.tool_executed",
+  await logAiToolAudit({
+    ctx,
+    toolName: "create_issue",
     entityType: "issue",
     entityId: created.id,
-    metadata: {
-      toolName: "create_issue",
-      threadId: ctx.threadId,
-      proposalId: proposalId ?? null,
-      identifier: key,
-    },
+    proposalId,
+    metadata: { identifier: key },
   });
   return {
     ok: true,
@@ -330,14 +324,13 @@ export async function previewUpdateIssue(
   ctx: AgentExecutionContext,
   args: z.infer<typeof updateIssueToolSchema>,
 ): Promise<ToolProposalPreview | { error: string }> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "update",
+    "update issues",
   );
-  if (!allowed) {
-    return { error: "You don't have permission to update issues." };
-  }
+  if (denied) return { error: denied };
   const existing = await getIssueByIdentifier(
     ctx.organizationId,
     args.identifier,
@@ -405,14 +398,13 @@ export async function executeUpdateIssue(
   args: Record<string, unknown>,
   proposalId?: string,
 ): Promise<ToolExecutionResult> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "update",
+    "update issues",
   );
-  if (!allowed) {
-    return { ok: false, summary: "Permission denied: issue:update." };
-  }
+  if (denied) return { ok: false, summary: denied };
   const identifier = String(args.identifier ?? "");
   const existing = await getIssueByIdentifier(ctx.organizationId, identifier);
   if (!existing) {
@@ -438,19 +430,13 @@ export async function executeUpdateIssue(
     ...(typeof args.priority === "number" ? { priority: args.priority } : {}),
   });
   const key = `${existing.key}-${existing.number}`;
-  await writeAuditEventSafely({
-    organizationId: ctx.organizationId,
-    actorId: ctx.userId,
-    actorType: "ai_agent",
-    action: "ai.tool_executed",
+  await logAiToolAudit({
+    ctx,
+    toolName: "update_issue",
     entityType: "issue",
     entityId: existing.id,
-    metadata: {
-      toolName: "update_issue",
-      threadId: ctx.threadId,
-      proposalId: proposalId ?? null,
-      identifier: key,
-    },
+    proposalId,
+    metadata: { identifier: key },
   });
   return {
     ok: true,
@@ -475,14 +461,13 @@ export async function undoUpdateIssue(
   previousState: Record<string, unknown>,
   proposalId: string,
 ): Promise<ToolExecutionResult> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "update",
+    "update issues",
   );
-  if (!allowed) {
-    return { ok: false, summary: "Permission denied: issue:update." };
-  }
+  if (denied) return { ok: false, summary: denied };
   const issueId = String(previousState.issueId ?? "");
   const identifier = String(previousState.identifier ?? "");
   await updateIssue({
@@ -505,14 +490,14 @@ export async function undoUpdateIssue(
         ? previousState.priority
         : undefined,
   });
-  await writeAuditEventSafely({
-    organizationId: ctx.organizationId,
-    actorId: ctx.userId,
-    actorType: "ai_agent",
+  await logAiToolAudit({
+    ctx,
+    toolName: "update_issue",
     action: "ai.proposal_undone",
     entityType: "issue",
     entityId: issueId,
-    metadata: { toolName: "update_issue", proposalId, identifier },
+    proposalId,
+    metadata: { identifier },
   });
   return {
     ok: true,
@@ -525,14 +510,13 @@ export async function previewDeleteIssue(
   ctx: AgentExecutionContext,
   args: z.infer<typeof deleteIssueToolSchema>,
 ): Promise<ToolProposalPreview | { error: string }> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "delete",
+    "delete issues",
   );
-  if (!allowed) {
-    return { error: "You don't have permission to delete issues." };
-  }
+  if (denied) return { error: denied };
   const existing = await getIssueByIdentifier(
     ctx.organizationId,
     args.identifier,
@@ -554,14 +538,13 @@ export async function executeDeleteIssue(
   args: Record<string, unknown>,
   proposalId?: string,
 ): Promise<ToolExecutionResult> {
-  const allowed = await hasWorkspacePermission(
-    ctx.organizationId,
+  const denied = await checkPermissionOrError(
+    ctx,
     "issue",
     "delete",
+    "delete issues",
   );
-  if (!allowed) {
-    return { ok: false, summary: "Permission denied: issue:delete." };
-  }
+  if (denied) return { ok: false, summary: denied };
   const issueId = String(args.issueId ?? "");
   const identifier = String(args.identifier ?? "");
   await deleteIssue({
@@ -569,19 +552,13 @@ export async function executeDeleteIssue(
     issueId,
     actorId: ctx.userId,
   });
-  await writeAuditEventSafely({
-    organizationId: ctx.organizationId,
-    actorId: ctx.userId,
-    actorType: "ai_agent",
-    action: "ai.tool_executed",
+  await logAiToolAudit({
+    ctx,
+    toolName: "delete_issue",
     entityType: "issue",
     entityId: issueId,
-    metadata: {
-      toolName: "delete_issue",
-      threadId: ctx.threadId,
-      proposalId: proposalId ?? null,
-      identifier,
-    },
+    proposalId,
+    metadata: { identifier },
   });
   return {
     ok: true,
