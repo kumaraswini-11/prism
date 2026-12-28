@@ -8,7 +8,7 @@
 
 Plan cycles, track project health, and move issues through a fast, keyboard-first workflow — free of legacy tracker clutter.
 
-[Why Prism](#why-prism) · [Features](#features) · [Quickstart](#quickstart)
+[Why Prism](#why-prism) · [Features](#features) · [Quickstart](#quickstart) · [Documentation](#documentation)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/kumaraswini-11/prism/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/kumaraswini-11/prism/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-F97066?style=flat-square)](LICENSE)
@@ -84,7 +84,7 @@ bun install
 
 # 2. Create your environment file
 cp .env.example .env
-# Edit .env and set BETTER_AUTH_SECRET + DATABASE_URL before continuing
+# Edit .env and set BETTER_AUTH_SECRET + DATABASE_URL (BETTER_AUTH_URL defaults to http://localhost:3000)
 
 # 3. Apply the committed migrations, then start the dev server
 bun run db:migrate
@@ -103,6 +103,12 @@ For a populated workspace — realistic issues, cycles in flight, project histor
 NODE_ENV=development bun scripts/seed-demo.ts --reset
 ```
 
+On Windows PowerShell:
+
+```powershell
+$env:NODE_ENV="development"; bun scripts/seed-demo.ts --reset
+```
+
 **This wipes the entire database** and replaces it with demo content; `--reset` is the confirmation. Sign in with the seeded account:
 
 | Email              | Password   |
@@ -119,7 +125,18 @@ bun run typecheck
 bun run build
 ```
 
+Lefthook runs Biome automatically on staged files during pre-commit. Other useful scripts: `bun run db:generate` (generate Drizzle migrations after schema changes), `bun run db:studio` (inspect database tables), and `bun run email:dev` (preview React Email templates).
+
 Manual domain probes live in [`scripts/`](scripts/) and are intentionally explicit operator utilities, not part of application startup.
+
+<!-- ---
+
+## Documentation
+
+- [`docs/adr/`](docs/adr/README.md) — Architecture Decision Records (project structure, feature roofs, DAL, and engineering standards).
+- [`docs/blueprint.md`](docs/blueprint.md) — Product blueprint and domain model.
+- [`docs/spec/`](docs/spec/) — Feature specifications.
+- [`AGENTS.md`](AGENTS.md) — Binding conventions for contributors and coding agents. -->
 
 ---
 
