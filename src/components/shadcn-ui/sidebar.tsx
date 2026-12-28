@@ -23,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/shadcn-ui/tooltip";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -34,6 +35,7 @@ const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
+  defaultState: "expanded" | "collapsed";
   open: boolean;
   setOpen: (open: boolean) => void;
   openMobile: boolean;
@@ -112,10 +114,12 @@ function SidebarProvider({
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed";
+  const defaultState = defaultOpen ? "expanded" : "collapsed";
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
       state,
+      defaultState,
       open,
       setOpen,
       isMobile,
@@ -123,7 +127,16 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [
+      state,
+      defaultState,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setOpenMobile,
+      toggleSidebar,
+    ],
   );
 
   return (
@@ -168,7 +181,9 @@ function Sidebar({
   // desktop markup is a hydration mismatch. The direct hook is
   // useSyncExternalStore-based, so every hydration pass (even a late one)
   // renders the server value first and flips only after mounting.
-  const { state, openMobile, setOpenMobile } = useSidebar();
+  const { state, defaultState, openMobile, setOpenMobile } = useSidebar();
+  const isHydrated = useIsHydrated();
+  const renderState = isHydrated ? state : defaultState;
   const isMobile = useIsMobile();
 
   if (collapsible === "none") {
@@ -215,8 +230,8 @@ function Sidebar({
   return (
     <div
       className="group peer hidden text-sidebar-foreground md:block"
-      data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
+      data-state={renderState}
+      data-collapsible={renderState === "collapsed" ? collapsible : ""}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
@@ -516,8 +531,10 @@ function SidebarMenuButton({
     isActive?: boolean;
     tooltip?: string | React.ComponentProps<typeof TooltipContent>;
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const { state } = useSidebar();
-  // Direct hook, not context — same streamed-hydration reason as Sidebar.
+  const { state, defaultState } = useSidebar();
+  // Direct hooks, not context — same streamed-hydration reason as Sidebar.
+  const isHydrated = useIsHydrated();
+  const renderState = isHydrated ? state : defaultState;
   const isMobile = useIsMobile();
   const comp = useRender({
     defaultTagName: "button",
@@ -552,7 +569,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={renderState !== "collapsed" || isMobile}
         {...tooltip}
       />
     </Tooltip>

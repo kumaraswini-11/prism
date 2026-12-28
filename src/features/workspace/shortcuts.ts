@@ -55,6 +55,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
     group: "Actions",
   },
   {
+    keys: "⌘J",
+    description: "Toggle Prism AI Copilot (Ctrl+J on Windows/Linux)",
+    group: "Actions",
+  },
+  {
     keys: "⌘B",
     description: "Toggle sidebar (Ctrl+B on Windows/Linux)",
     group: "Actions",

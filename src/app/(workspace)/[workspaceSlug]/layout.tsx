@@ -8,6 +8,11 @@ import {
 import { Skeleton } from "@/components/shadcn-ui/skeleton";
 import { getWorkspaceTeams } from "@/data/team";
 import { getWorkspaceBySlug, hasWorkspacePermission } from "@/data/workspace";
+import {
+  AiCopilotPanel,
+  AiCopilotTrigger,
+} from "@/features/agent/components/ai-copilot-shell";
+import { AiWorkspaceProvider } from "@/features/agent/components/ai-workspace-context";
 import { WorkspaceNewIssue } from "@/features/issue/components/workspace-new-issue";
 import { CommandPalette } from "@/features/workspace/components/command-palette";
 import { HeaderBreadcrumb } from "@/features/workspace/components/header-breadcrumb";
@@ -122,24 +127,30 @@ export default function WorkspaceSlugLayout({
         <WorkspaceSidebar params={params} />
       </Suspense>
       <SidebarInset id="main-content" tabIndex={-1}>
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
-          <SidebarTrigger aria-label="Toggle sidebar" />
-          <div aria-hidden className="h-4 w-px bg-border" />
-          <Suspense fallback={<Skeleton className="h-4 w-32" />}>
-            <HeaderContext params={params} />
-          </Suspense>
-          <div className="ml-auto flex items-center gap-2">
-            <Suspense fallback={<Skeleton className="h-8 w-52" />}>
-              <CommandPaletteIsland params={params} />
+        <AiWorkspaceProvider>
+          <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
+            <SidebarTrigger aria-label="Toggle sidebar" />
+            <div aria-hidden className="h-4 w-px bg-border" />
+            <Suspense fallback={<Skeleton className="h-4 w-32" />}>
+              <HeaderContext params={params} />
             </Suspense>
-            <Suspense fallback={<Skeleton className="h-7 w-24" />}>
-              <NewIssueIsland params={params} />
-            </Suspense>
+            <div className="ml-auto flex items-center gap-2">
+              <Suspense fallback={<Skeleton className="h-8 w-52" />}>
+                <CommandPaletteIsland params={params} />
+              </Suspense>
+              <AiCopilotTrigger />
+              <Suspense fallback={<Skeleton className="h-7 w-24" />}>
+                <NewIssueIsland params={params} />
+              </Suspense>
+            </div>
+          </header>
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="min-h-0 min-w-0 flex-1 scrollbar-thin overflow-y-auto p-6">
+              {children}
+            </div>
+            <AiCopilotPanel />
           </div>
-        </header>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">
-          {children}
-        </div>
+        </AiWorkspaceProvider>
       </SidebarInset>
     </SidebarProvider>
   );

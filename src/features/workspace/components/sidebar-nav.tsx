@@ -45,6 +45,8 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 export type SidebarTeam = {
@@ -251,9 +253,14 @@ export function SidebarNav({
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
   // Icon-mode interaction branching applies to the desktop rail only — on
   // mobile the sidebar is a full-width drawer regardless of `state`, and
-  // inline expansion remains the correct behavior there.
-  const { state, isMobile } = useSidebar();
-  const collapsed = state === "collapsed" && !isMobile;
+  // inline expansion remains the correct behavior there. Both hooks stay
+  // hydration-safe even if shared SidebarProvider state flipped before this
+  // streamed Suspense boundary finished hydrating.
+  const { state, defaultState } = useSidebar();
+  const isHydrated = useIsHydrated();
+  const isMobile = useIsMobile();
+  const renderState = isHydrated ? state : defaultState;
+  const collapsed = renderState === "collapsed" && !isMobile;
 
   const items = [
     { title: "Home", href: `/${workspaceSlug}`, icon: Home, exact: true },

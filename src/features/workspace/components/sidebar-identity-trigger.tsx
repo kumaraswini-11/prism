@@ -10,6 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/shadcn-ui/tooltip";
+import { useIsHydrated } from "@/hooks/use-is-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 // The one identity-row trigger for the sidebar shell — workspace switcher at
@@ -41,8 +42,10 @@ export function SidebarIdentityTrigger({
   /** Text region content — hidden in the rail, truncation-ready */
   children: ReactNode;
 }) {
-  const { state } = useSidebar();
+  const { state, defaultState } = useSidebar();
+  const isHydrated = useIsHydrated();
   const isMobile = useIsMobile();
+  const renderState = isHydrated ? state : defaultState;
   return (
     <Tooltip>
       <DropdownMenuTrigger
@@ -64,7 +67,7 @@ export function SidebarIdentityTrigger({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={renderState !== "collapsed" || isMobile}
       >
         {tooltip}
       </TooltipContent>
