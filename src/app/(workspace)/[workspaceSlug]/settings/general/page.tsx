@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { SettingsActionRow } from "@/components/settings-action-row";
 import {
   Card,
   CardContent,
@@ -15,7 +16,6 @@ import {
   getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
-import { SettingsActionRow } from "@/features/settings/components/settings-action-row";
 import {
   DeleteWorkspaceControl,
   LeaveWorkspaceControl,

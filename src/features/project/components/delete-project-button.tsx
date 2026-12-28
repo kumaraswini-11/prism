@@ -1,7 +1,8 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import { deleteProjectAction } from "@/app/(workspace)/[workspaceSlug]/projects/actions";
 import { Button } from "@/components/shadcn-ui/button";
@@ -14,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 // Delete with honest consequences in the copy: the issues are detached,
 // not destroyed — the user deserves to know exactly what happens to their
@@ -30,23 +32,28 @@ export function DeleteProjectButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run, clearError } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   function confirm() {
-    startTransition(async () => {
-      const result = await deleteProjectAction(workspaceSlug, projectId);
-      if ("error" in result && result.error) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      router.push(`/${workspaceSlug}/projects` as import("next").Route);
-    });
+    run(
+      () => deleteProjectAction(workspaceSlug, projectId),
+      () => {
+        setOpen(false);
+        router.push(`/${workspaceSlug}/projects` as Route);
+      },
+    );
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) clearError();
+      }}
+    >
       <DialogTrigger
         render={
           <Button variant="outline" size="sm" className="text-destructive" />

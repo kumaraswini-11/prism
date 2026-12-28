@@ -1,8 +1,8 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import {
   activateCycleAction,
@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { formatDateShort } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -47,27 +48,25 @@ function CompleteCycleButton({
   workspaceSlug: string;
   cycle: CycleRow;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run, clearError } = useActionMutation();
   const unfinished = cycle.progress.total - cycle.progress.done;
 
   function confirm() {
-    setError(null);
-    startTransition(async () => {
-      const result = await completeCycleAction(workspaceSlug, cycle.id);
-      if ("error" in result) {
-        setError(result.error ?? "Could not complete the cycle.");
-        return;
-      }
-      setOpen(false);
-      router.refresh();
-    });
+    run(
+      () => completeCycleAction(workspaceSlug, cycle.id),
+      () => setOpen(false),
+    );
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) clearError();
+      }}
+    >
       <DialogTrigger
         render={
           <Button size="sm" variant="outline">
@@ -124,20 +123,10 @@ function ActivateCycleButton({
   workspaceSlug: string;
   cycle: CycleRow;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation();
 
   function activate() {
-    setError(null);
-    startTransition(async () => {
-      const result = await activateCycleAction(workspaceSlug, cycle.id);
-      if ("error" in result) {
-        setError(result.error ?? "Could not activate the cycle.");
-        return;
-      }
-      router.refresh();
-    });
+    run(() => activateCycleAction(workspaceSlug, cycle.id));
   }
 
   return (
@@ -241,7 +230,7 @@ export function CycleList({
               </span>
               <Link
                 href={
-                  `/${workspaceSlug}/teams/${teamKey}/issues?cycle=${cycle.id}` as import("next").Route
+                  `/${workspaceSlug}/teams/${teamKey}/issues?cycle=${cycle.id}` as Route
                 }
                 className="text-xs text-muted-foreground underline-offset-4 hover:underline"
               >

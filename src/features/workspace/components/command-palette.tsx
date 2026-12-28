@@ -34,7 +34,7 @@ import { PriorityIcon } from "@/features/issue/components/priority-icon";
 import { StateIcon } from "@/features/issue/components/state-icon";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
-import { SHORTCUTS_EVENT } from "@/features/workspace/shortcuts";
+import { SHORTCUTS_EVENT } from "@/lib/workspace-events";
 
 type SearchResult = {
   id: string;

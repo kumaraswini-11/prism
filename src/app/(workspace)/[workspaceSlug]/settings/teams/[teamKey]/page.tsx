@@ -24,16 +24,16 @@ import {
   getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
-import { TeamCadenceControl } from "@/features/settings/components/team-cadence-control";
+import { TeamLabelSection } from "@/features/label/components/team-label-section";
+import { TeamCadenceControl } from "@/features/team/components/team-cadence-control";
 import {
   RenameTeamDialog,
   TeamKeyDialog,
-} from "@/features/settings/components/team-general-controls";
-import { TeamIdentityControl } from "@/features/settings/components/team-identity-control";
-import { TeamLabelSection } from "@/features/settings/components/team-label-section";
-import { TeamLifecycleControls } from "@/features/settings/components/team-lifecycle-controls";
-import { TeamMembershipManager } from "@/features/settings/components/team-membership-manager";
-import { TeamWorkflowSection } from "@/features/settings/components/team-workflow-section";
+} from "@/features/team/components/team-general-controls";
+import { TeamIdentityControl } from "@/features/team/components/team-identity-control";
+import { TeamLifecycleControls } from "@/features/team/components/team-lifecycle-controls";
+import { TeamMembershipManager } from "@/features/team/components/team-membership-manager";
+import { TeamWorkflowSection } from "@/features/team/components/team-workflow-section";
 
 export const metadata: Metadata = {
   title: "Team Settings",

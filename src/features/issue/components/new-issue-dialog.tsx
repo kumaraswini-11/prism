@@ -34,8 +34,8 @@ import {
   createIssueSchema,
 } from "@/features/issue/schemas";
 import { LabelChip } from "@/features/label/components/label-chip";
-import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
 import { actionSubmit } from "@/lib/action-submit";
+import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 export type NewIssueData = {
   teams: { id: string; name: string; key: string }[];

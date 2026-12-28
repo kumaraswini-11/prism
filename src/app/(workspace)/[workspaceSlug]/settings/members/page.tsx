@@ -18,12 +18,12 @@ import {
   getWorkspacePermissions,
   requireWorkspaceAccess,
 } from "@/data/workspace";
+import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
 import {
   MemberRows,
   PendingInvitationRows,
-} from "@/features/settings/components/member-management";
-import { RolePermissionsDialog } from "@/features/settings/components/role-permissions-dialog";
-import { InviteMemberForm } from "@/features/workspace/components/invite-member-form";
+} from "@/features/workspace/components/member-management";
+import { RolePermissionsDialog } from "@/features/workspace/components/role-permissions-dialog";
 
 export const metadata: Metadata = {
   title: "Members",

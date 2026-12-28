@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
@@ -79,9 +80,7 @@ export function HeaderBreadcrumb({
             </BreadcrumbPage>
           ) : (
             <BreadcrumbLink
-              render={
-                <Link href={`/${workspaceSlug}` as import("next").Route} />
-              }
+              render={<Link href={`/${workspaceSlug}` as Route} />}
               className="truncate"
             >
               {workspaceName}
@@ -105,7 +104,7 @@ export function HeaderBreadcrumb({
                   </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink
-                    render={<Link href={crumb.href as import("next").Route} />}
+                    render={<Link href={crumb.href as Route} />}
                     className="truncate"
                   >
                     {crumb.label}

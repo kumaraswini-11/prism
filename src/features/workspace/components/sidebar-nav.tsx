@@ -45,7 +45,7 @@ import {
 } from "@/components/shadcn-ui/sidebar";
 import { CreateProjectDialog } from "@/features/project/components/create-project-dialog";
 import { CreateTeamDialog } from "@/features/team/components/create-team-dialog";
-import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
+import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 export type SidebarTeam = {
   id: string;

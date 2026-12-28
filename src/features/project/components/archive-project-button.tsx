@@ -1,7 +1,8 @@
 "use client";
 
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import {
   archiveProjectAction,
@@ -17,6 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn-ui/dialog";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 // Archive, not delete: the project drops out of every list and picker, its
 // issues keep their project link, and the direct URL still resolves. The
@@ -33,24 +35,28 @@ export function ArchiveProjectButton({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run, clearError } = useActionMutation({
+    refreshOnSuccess: false,
+  });
 
   function confirm() {
-    setError(null);
-    startTransition(async () => {
-      const result = await archiveProjectAction(workspaceSlug, projectId);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      setOpen(false);
-      router.push(`/${workspaceSlug}/projects` as import("next").Route);
-    });
+    run(
+      () => archiveProjectAction(workspaceSlug, projectId),
+      () => {
+        setOpen(false);
+        router.push(`/${workspaceSlug}/projects` as Route);
+      },
+    );
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) clearError();
+      }}
+    >
       <DialogTrigger
         render={
           <Button variant="outline" size="sm">
@@ -99,20 +105,10 @@ export function UnarchiveProjectButton({
   workspaceSlug: string;
   projectId: string;
 }) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { error, isPending, run } = useActionMutation();
 
   function confirm() {
-    setError(null);
-    startTransition(async () => {
-      const result = await unarchiveProjectAction(workspaceSlug, projectId);
-      if ("error" in result) {
-        setError(result.error);
-        return;
-      }
-      router.refresh();
-    });
+    run(() => unarchiveProjectAction(workspaceSlug, projectId));
   }
 
   return (

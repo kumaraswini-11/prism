@@ -7,6 +7,7 @@ import {
   deleteTeamAction,
   setTeamArchivedAction,
 } from "@/app/(workspace)/[workspaceSlug]/settings/teams/actions";
+import { SettingsActionRow } from "@/components/settings-action-row";
 import { Button } from "@/components/shadcn-ui/button";
 import {
   Dialog,
@@ -16,8 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/shadcn-ui/dialog";
-import { SettingsActionRow } from "@/features/settings/components/settings-action-row";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 export function TeamLifecycleControls({
   slug,
@@ -39,7 +39,7 @@ export function TeamLifecycleControls({
   canDelete: boolean;
 }) {
   const router = useRouter();
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const archived = Boolean(team.archivedAt);
   const deleteBlockedReason = isOnlyTeam

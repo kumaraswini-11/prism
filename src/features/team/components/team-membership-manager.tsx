@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 
 type TeamMember = {
   teamId: string;
@@ -55,7 +55,7 @@ export function TeamMembershipManager({
   canUpdate: boolean;
   canRemove: boolean;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   const [confirmingUserId, setConfirmingUserId] = useState<string | null>(null);
   const memberIds = new Set(members.map((member) => member.userId));
   const available = workspaceMembers.filter(

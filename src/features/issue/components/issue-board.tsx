@@ -14,7 +14,7 @@ import {
   IssueBoardCard,
 } from "@/features/issue/components/issue-board-card";
 import { StateIcon } from "@/features/issue/components/state-icon";
-import { NEW_ISSUE_EVENT } from "@/features/workspace/shortcuts";
+import { NEW_ISSUE_EVENT } from "@/lib/workspace-events";
 
 // The issue board is a thin domain adapter over the generic kanban
 // primitive. It owns everything the primitive deliberately does not:

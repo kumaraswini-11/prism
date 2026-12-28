@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn-ui/select";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { TEAM_CADENCE_WEEKS, type TeamCadenceWeeks } from "@/lib/team-settings";
 
 export function TeamCadenceControl({
@@ -20,7 +20,7 @@ export function TeamCadenceControl({
   teamId: string;
   value: number | null;
 }) {
-  const { error, isPending, run } = useSettingsAction();
+  const { error, isPending, run } = useActionMutation();
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">

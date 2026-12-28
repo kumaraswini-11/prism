@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS } from "@/features/issue/priority";
+import { PRIORITY_LABELS } from "@/lib/priority";
 
 // Turns audit events into human sentences — exactly one place knows how to
 // phrase them (the audit schema stores structured facts; new action types

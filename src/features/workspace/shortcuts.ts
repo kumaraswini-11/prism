@@ -12,8 +12,9 @@
 // for cmd/ctrl-K internally, the sidebar provider for cmd/ctrl-B, and the
 // keymap itself intercepts ctrl/cmd-shift-L before its own modifier bail.
 
-export const NEW_ISSUE_EVENT = "prism:new-issue";
-export const SHORTCUTS_EVENT = "prism:shortcuts";
+import { NEW_ISSUE_EVENT, SHORTCUTS_EVENT } from "@/lib/workspace-events";
+
+export { NEW_ISSUE_EVENT, SHORTCUTS_EVENT };
 
 export type Shortcut = {
   keys: string;

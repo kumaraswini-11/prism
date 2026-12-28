@@ -1,4 +1,5 @@
 import { CircleCheck, Inbox } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/empty-state";
@@ -15,7 +16,7 @@ import { WORKFLOW_CATEGORY_LABELS } from "@/lib/workflow-categories";
 const FOCUS_ORDER = ["started", "unstarted", "backlog", "triage"] as const;
 
 function rowHref(workspaceSlug: string, issue: IssueRow) {
-  return `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}` as import("next").Route;
+  return `/${workspaceSlug}/issues/${issue.teamKey}-${issue.number}` as Route;
 }
 
 export function MyWorkAssignedList({
@@ -37,7 +38,7 @@ export function MyWorkAssignedList({
         description="No open issues are assigned to you across any team in this workspace."
         action={
           <Link
-            href={`/${workspaceSlug}` as import("next").Route}
+            href={`/${workspaceSlug}` as Route}
             className="text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
           >
             Browse the workspace

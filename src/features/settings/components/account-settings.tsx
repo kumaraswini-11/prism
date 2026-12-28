@@ -43,12 +43,12 @@ import {
 import { Separator } from "@/components/shadcn-ui/separator";
 import { toast } from "@/components/shadcn-ui/toast";
 import { PasswordInput } from "@/features/auth/components/password-input";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
 import {
   changePasswordSchema,
   profileSchema,
   reauthenticateSchema,
 } from "@/features/settings/schemas";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { actionSubmit } from "@/lib/action-submit";
 import { signIn, signOut } from "@/lib/auth-client";
 import { formatTimestampDateTime } from "@/lib/date";
@@ -483,12 +483,12 @@ export function SessionControls({ sessions }: { sessions: AccountSession[] }) {
     error: revokeError,
     isPending: isRevoking,
     run: runRevoke,
-  } = useSettingsAction();
+  } = useActionMutation();
   const {
     error: revokeAllError,
     isPending: isRevokingAll,
     run: runRevokeAll,
-  } = useSettingsAction();
+  } = useActionMutation();
   const [confirmingRevokeAll, setConfirmingRevokeAll] = useState(false);
   const current = sessions.find((session) => session.isCurrent);
   const others = sessions.filter((session) => !session.isCurrent);
