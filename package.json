@@ -17,6 +17,8 @@
     "email:dev": "email dev --dir src/emails"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/react": "^4.0.216",
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.1",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "3.0.0",
@@ -25,6 +27,7 @@
     "@hookform/resolvers": "^7.0.10",
     "@neondatabase/serverless": "^1.2.2",
     "@t3-oss/env-nextjs": "^0.13.11",
+    "ai": "^7.1.20",
     "better-auth": "^1.7.29",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",

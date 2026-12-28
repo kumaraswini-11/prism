@@ -29,7 +29,7 @@ Defined once in `src/lib/billing/plans.ts`. Every UI badge, pricing table, API g
 | **Core Prism** (workspaces, teams, issues, boards, cycles, projects, RBAC) | Included                             | Included                                          |
 | **Billing scope**                                                          | Per Workspace (`organizationId`)     | Per Workspace (`organizationId`)                  |
 | **Monthly AI commands (pooled across workspace)**                          | **25 / month**                       | **1,000 / month** _(configurable or seat-scaled)_ |
-| **Per-user burst limit**                                                   | 5 requests / minute                  | 20 requests / minute                              |
+| **Per-user burst limit**                                                   | 30 requests / minute                 | 60 requests / minute                              |
 | **HITL execution modes**                                                   | `Ask for review` only                | `Ask for review` + `Auto (safe)`                  |
 | **AI tool tiers**                                                          | Tier 0 (read) + Tier 1 (safe writes) | Tier 0–3 (full modular registry)                  |
 | **Voice input**                                                            | Disabled _(upgrade preview)_         | Enabled                                           |

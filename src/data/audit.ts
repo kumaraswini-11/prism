@@ -12,7 +12,7 @@ export type AuditEventInput = {
   entityType?: string;
   entityId?: string;
   metadata?: Record<string, unknown>;
-  actorType?: "user" | "system" | "api";
+  actorType?: "user" | "system" | "api" | "ai_agent";
 };
 
 // Unexecuted insert builder — domain mutations are atomic with their audit

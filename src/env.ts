@@ -42,6 +42,12 @@ export const env = createEnv({
     EMAIL_FROM: z.string().min(1).default("Prism <onboarding@resend.dev>"),
     GOOGLE_CLIENT_ID: requiredInProduction(z.string().min(1)),
     GOOGLE_CLIENT_SECRET: requiredInProduction(z.string().min(1)),
+    // AI platform (Spec 007) — optional so non-AI deployments and CI boots
+    // stay green until a Google AI Studio / Vertex key is configured.
+    GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1).optional(),
+    AI_MODEL_FAST: z.string().min(1).default("gemini-3.8-flash"),
+    AI_MODEL_SMART: z.string().min(1).default("gemini-4-neon"),
+    AI_EMBEDDING_MODEL: z.string().min(1).default("gemini-embedding-001"),
   },
   client: {},
   shared: {
@@ -62,6 +68,10 @@ export const env = createEnv({
     EMAIL_FROM: process.env.EMAIL_FROM,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+    AI_MODEL_FAST: process.env.AI_MODEL_FAST,
+    AI_MODEL_SMART: process.env.AI_MODEL_SMART,
+    AI_EMBEDDING_MODEL: process.env.AI_EMBEDDING_MODEL,
   },
   /**
    * By default, this library will feed the environment variables directly to
