@@ -12,13 +12,15 @@ import {
   profileSchema,
   reauthenticateSchema,
 } from "@/features/settings/schemas";
-import { validationFailure } from "@/lib/action-helpers";
+import { actionError, validationFailure } from "@/lib/action-helpers";
 import { auth } from "@/lib/auth";
 import { idSchema } from "@/lib/validation";
 
 export async function updateProfileAction(values: unknown) {
   const parsed = profileSchema.safeParse(values);
-  if (!parsed.success) return { error: "Enter a valid profile." };
+  if (!parsed.success) {
+    return validationFailure(parsed.error, "Enter a valid profile.");
+  }
   try {
     const session = await requireSession();
     await auth.api.updateUser({
@@ -68,14 +70,16 @@ export async function changePasswordAction(values: unknown) {
 
 export async function reauthenticateAccountAction(values: unknown) {
   const parsed = reauthenticateSchema.safeParse(values);
-  if (!parsed.success) return { error: "Enter your current password." };
+  if (!parsed.success) {
+    return validationFailure(parsed.error, "Enter your current password.");
+  }
   try {
     const session = await requireSession();
     if (session.user.twoFactorEnabled) {
-      return {
-        error:
-          "Multi-factor authentication is enabled. Use the full sign-in flow to refresh this session.",
-      };
+      return actionError(
+        "validation",
+        "Multi-factor authentication is enabled. Use the full sign-in flow to refresh this session.",
+      );
     }
     // Re-authentication is deliberately a real credential sign-in, not a
     // mutation of createdAt: Better Auth freshness means "the user recently
@@ -99,7 +103,10 @@ export async function reauthenticateAccountAction(values: unknown) {
       (error.body as { code?: string } | undefined)?.code ===
         "INVALID_EMAIL_OR_PASSWORD"
     ) {
-      return { error: "That password did not match this account." };
+      return actionError(
+        "validation",
+        "That password did not match this account.",
+      );
     }
     return toActionError(error);
   }
@@ -107,14 +114,19 @@ export async function reauthenticateAccountAction(values: unknown) {
 
 export async function revokeSessionAction(sessionId: unknown) {
   const parsedId = idSchema.safeParse(sessionId);
-  if (!parsedId.success) return { error: "Missing session." };
+  if (!parsedId.success) {
+    return actionError("validation", "Missing session.");
+  }
   try {
     const session = await requireSession();
     const requestHeaders = await headers();
     const sessions = await auth.api.listSessions({ headers: requestHeaders });
     const target = sessions.find((row) => row.id === parsedId.data);
     if (!target || target.token === session.session.token) {
-      return { error: "That session is not available to revoke." };
+      return actionError(
+        "not_found",
+        "That session is not available to revoke.",
+      );
     }
     await auth.api.revokeSession({
       headers: requestHeaders,

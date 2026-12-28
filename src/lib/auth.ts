@@ -9,13 +9,13 @@ import { after } from "next/server";
 import { db } from "@/db";
 import { bootstrapTeamGraph, seedWorkspaceLabels } from "@/db/seed";
 import { env } from "@/env";
-import { RESERVED_SLUGS } from "@/features/workspace/schemas";
 import {
   sendOrganizationInvitationEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "@/lib/email";
 import { ac, roles } from "@/lib/permissions";
+import { RESERVED_SLUGS } from "@/lib/reserved-slugs";
 import { site } from "@/lib/site";
 
 const WORKSPACE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

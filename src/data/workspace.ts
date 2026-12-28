@@ -3,6 +3,7 @@ import "server-only";
 import { isAPIError } from "better-auth/api";
 import { and, count, eq } from "drizzle-orm";
 import type { Route } from "next";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -11,6 +12,11 @@ import { requireSession } from "@/data/auth";
 import { DomainValidationError, PermissionDeniedError } from "@/data/errors";
 import { db } from "@/db";
 import { invitation, member, user } from "@/db/schema";
+import {
+  type ActionErrorCode,
+  type ActionFailure,
+  actionError,
+} from "@/lib/action-helpers";
 
 export { DomainValidationError, PermissionDeniedError };
 
@@ -128,21 +134,62 @@ export const countWorkspaceMembers = cache(async (organizationId: string) => {
 // Team reads live in data/team.ts — moved when team_settings gave teams
 // their domain half.
 
-// Maps known error types to action results; unknown errors rethrow — an
-// unexpected failure must crash honestly, not masquerade as user error.
+function apiStatusToActionCode(statusCode: number): ActionErrorCode {
+  switch (statusCode) {
+    case 403:
+      return "forbidden";
+    case 404:
+      return "not_found";
+    case 409:
+      return "conflict";
+    case 429:
+      return "rate_limited";
+    default:
+      return "bad_request";
+  }
+}
+
+// Maps known error types to structured action results; unknown errors rethrow
+// — an unexpected failure must crash honestly, not masquerade as user error.
 // Plugin API errors in the client class carry honest user-facing messages
 // (rate limits, validation); server-class ones rethrow as unexpected.
-export function toActionError(error: unknown): { error: string } {
-  if (
-    error instanceof PermissionDeniedError ||
-    error instanceof DomainValidationError
-  ) {
-    return { error: error.message };
+export function toActionError(error: unknown): ActionFailure {
+  if (error instanceof PermissionDeniedError) {
+    return actionError("forbidden", error.message);
+  }
+  if (error instanceof DomainValidationError) {
+    return actionError("validation", error.message);
   }
   if (isAPIError(error) && error.statusCode < 500) {
-    return { error: error.message };
+    return actionError(apiStatusToActionCode(error.statusCode), error.message);
   }
   throw error;
+}
+
+// Shared authorization, error-mapping, and revalidation pipeline for
+// workspace Server Actions. Keeps actions thin and ensures every mutation
+// checks permissions against the URL-resolved organizationId.
+export async function runWorkspaceAction<
+  T extends { ok: true } | ActionFailure,
+>(
+  slug: string,
+  permissions: Record<string, string[]>,
+  handler: (ctx: {
+    workspace: Awaited<ReturnType<typeof requireWorkspaceAccess>>;
+    session: Awaited<ReturnType<typeof requireSession>>;
+  }) => Promise<T>,
+  options?: { revalidate?: boolean },
+): Promise<T | ActionFailure> {
+  try {
+    const ctx = await requireWorkspacePermission(slug, permissions);
+    const result = await handler(ctx);
+    if (result.ok && options?.revalidate !== false) {
+      revalidatePath(`/${ctx.workspace.slug}`, "layout");
+    }
+    return result;
+  } catch (error) {
+    return toActionError(error);
+  }
 }
 
 // Workspace resolution plus a role check in one step — the only correct

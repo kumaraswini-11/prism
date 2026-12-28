@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { PROJECT_HEALTH_VALUES } from "@/lib/project-health";
 import { PROJECT_STATUS_VALUES } from "@/lib/project-status";
 import {
   entityColorSchema,
   entityIconSchema,
+  idSchema,
   isoDateSchema,
 } from "@/lib/validation";
 
@@ -48,3 +50,21 @@ export const editProjectSchema = z.object({
 });
 
 export type EditProjectValues = z.infer<typeof editProjectSchema>;
+
+export const updateProjectSchema = z.object({
+  projectId: idSchema,
+  name: projectNameSchema.optional(),
+  description: projectDescriptionSchema.nullish(),
+  icon: entityIconSchema,
+  color: entityColorSchema,
+  status: z.enum(PROJECT_STATUS_VALUES).optional(),
+  leadId: idSchema.nullish(),
+  startDate: projectDateSchema.nullish(),
+  targetDate: projectDateSchema.nullish(),
+});
+
+export const createProjectUpdateSchema = z.object({
+  projectId: idSchema,
+  health: z.enum(PROJECT_HEALTH_VALUES),
+  body: z.string().trim().min(1).max(10000),
+});

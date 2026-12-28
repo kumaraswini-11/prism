@@ -92,10 +92,7 @@ export const savedViewQuerySchema = z
   .max(1000)
   .refine(
     (value) =>
-      value.startsWith("?") &&
-      !value.startsWith("//") &&
-      !value.includes("\\") &&
-      !/[\r\n]/.test(value),
+      value.startsWith("?") && !value.includes("\\") && !/[\r\n]/.test(value),
     "Invalid view query.",
   );
 

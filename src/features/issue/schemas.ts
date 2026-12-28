@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { idSchema, isoDateSchema } from "@/lib/validation";
+import {
+  idSchema,
+  isoDateSchema,
+  orderKeySchema,
+  savedViewQuerySchema,
+} from "@/lib/validation";
 
 // The v1 fixed Fibonacci scale (D6). Zero is the unset sentinel the picker
 // uses for "no estimate" — it never reaches the database.
@@ -50,6 +55,22 @@ export const createCommentSchema = z.object({
     .max(10000, "Comment is too long"),
 });
 
+export const reorderIssueSchema = z.object({
+  issueId: idSchema,
+  stateId: idSchema,
+  beforeKey: orderKeySchema.nullable(),
+  afterKey: orderKeySchema.nullable(),
+});
+
+export const searchIssuesQuerySchema = z.string().trim().max(200);
+
+export const saveViewSchema = z.object({
+  teamId: idSchema,
+  name: z.string().trim().min(1).max(60),
+  query: savedViewQuerySchema,
+});
+
 export type CreateIssueValues = z.infer<typeof createIssueSchema>;
 export type UpdateIssueValues = z.infer<typeof updateIssueSchema>;
 export type CreateCommentValues = z.infer<typeof createCommentSchema>;
+export type ReorderIssueValues = z.infer<typeof reorderIssueSchema>;

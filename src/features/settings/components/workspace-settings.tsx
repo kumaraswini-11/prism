@@ -24,8 +24,8 @@ import {
 } from "@/components/shadcn-ui/dialog";
 import { FieldError, FieldGroup } from "@/components/shadcn-ui/field";
 import { Input } from "@/components/shadcn-ui/input";
-import { useSettingsAction } from "@/features/settings/components/use-settings-action";
 import { updateWorkspaceSchema } from "@/features/settings/schemas";
+import { useActionMutation } from "@/hooks/use-action-mutation";
 import { actionSubmit } from "@/lib/action-submit";
 
 export function WorkspaceGeneralForm({
@@ -44,7 +44,7 @@ export function WorkspaceGeneralForm({
     form,
     async (values) => {
       const result = await updateWorkspaceAction(slug, values);
-      if ("ok" in result && result.slug !== slug) {
+      if (result.ok && result.slug !== slug) {
         router.push(`/${result.slug}/settings/general` as Route);
         router.refresh();
       }
@@ -88,7 +88,7 @@ export function WorkspaceGeneralForm({
 
 function useDangerAction() {
   const router = useRouter();
-  return useSettingsAction({
+  return useActionMutation({
     refreshOnSuccess: false,
     onSuccess: () => {
       router.push("/");

@@ -7,6 +7,7 @@ import { DomainValidationError, PermissionDeniedError } from "@/data/errors";
 import { assertUserIsWorkspaceMember } from "@/data/membership";
 import { db } from "@/db";
 import { issue, project, projectUpdate } from "@/db/schema";
+import type { ProjectHealthValue } from "@/lib/project-health";
 import type { ProjectStatus } from "@/lib/project-status";
 
 // The write half of projects — mutations, invariants, detach semantics.
@@ -294,7 +295,7 @@ export async function createProjectUpdate(input: {
   organizationId: string;
   projectId: string;
   actorId: string;
-  health: "on_track" | "at_risk" | "off_track";
+  health: ProjectHealthValue;
   body: string;
 }) {
   const existing = await getProjectRow(input.organizationId, input.projectId);
