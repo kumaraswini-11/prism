@@ -89,6 +89,19 @@ import {
   updateProjectToolSchema,
 } from "@/features/agent/tools/projects";
 import {
+  decomposeSpecSchema,
+  deleteMemorySchema,
+  findSimilarIssuesSchema,
+  runDecomposeSpecToIssues,
+  runDeleteMemory,
+  runFindSimilarIssues,
+  runListMemories,
+  runSaveMemory,
+  runSemanticSearch,
+  saveMemorySchema,
+  semanticSearchSchema,
+} from "@/features/agent/tools/rag-memory";
+import {
   executeSetTeamArchived,
   executeUpdateTeamCadence,
   executeUpdateTeamKey,
@@ -253,6 +266,67 @@ function selectActiveDomains(pathname = "", lastUserText = "") {
   };
 }
 
+// Domain ownership map used to filter an already-built ToolSet without
+// constructing tools twice per request (validation uses full set; model gets
+// core + route/intent-scoped domains).
+const SCOPED_TOOL_DOMAINS: Record<
+  "projects" | "cycles" | "labelsViews" | "teams",
+  readonly string[]
+> = {
+  projects: [
+    "get_project",
+    "create_project",
+    "update_project",
+    "create_project_update",
+    "archive_project",
+    "unarchive_project",
+    "delete_project",
+  ],
+  cycles: [
+    "get_cycle_progress",
+    "create_cycle",
+    "update_cycle",
+    "activate_cycle",
+    "complete_cycle",
+  ],
+  labelsViews: [
+    "list_labels",
+    "list_saved_views",
+    "create_label",
+    "save_view",
+    "update_label",
+    "delete_label",
+    "delete_view",
+  ],
+  teams: ["update_team_key", "update_team_cycle_cadence", "set_team_archived"],
+};
+
+export function filterToolSetByScope(
+  allTools: ToolSet,
+  pathname = "",
+  lastUserText = "",
+): ToolSet {
+  const active = selectActiveDomains(pathname, lastUserText);
+  const excluded = new Set<string>();
+  for (const [domain, names] of Object.entries(SCOPED_TOOL_DOMAINS) as [
+    keyof typeof SCOPED_TOOL_DOMAINS,
+    readonly string[],
+  ][]) {
+    if (!active[domain]) {
+      for (const name of names) {
+        excluded.add(name);
+      }
+    }
+  }
+  const filtered: ToolSet = {};
+  for (const [name, definition] of Object.entries(allTools)) {
+    if (!excluded.has(name)) {
+      filtered[name] = definition;
+    }
+  }
+  return filtered;
+}
+
 export type ToolScopeOptions = {
   pathname?: string;
   lastUserText?: string;
@@ -349,7 +423,44 @@ export function buildAiSdkTools(
         return res;
       },
     }),
+    list_memories: tool({
+      description: "List saved user and workspace AI memory entries.",
+      inputSchema: emptySchema,
+      execute: () => runListMemories(ctx),
+    }),
+    save_memory: tool({
+      description:
+        "Save a concise durable preference or convention so future conversations remember it.",
+      inputSchema: saveMemorySchema,
+      execute: (args) => runSaveMemory(ctx, args),
+    }),
+    delete_memory: tool({
+      description: "Delete a saved memory entry by its ID.",
+      inputSchema: deleteMemorySchema,
+      execute: (args) => runDeleteMemory(ctx, args),
+    }),
   };
+
+  if (ctx.planKey === "pro") {
+    tools.semantic_search_issues = tool({
+      description:
+        "Hybrid semantic + keyword search (pgvector + FTS + RRF) over issues, comments, projects, and updates.",
+      inputSchema: semanticSearchSchema,
+      execute: (args) => runSemanticSearch(ctx, args),
+    });
+    tools.find_similar_issues = tool({
+      description:
+        "Find likely duplicate or semantically related issues for an issue key (ENG-18) or draft description.",
+      inputSchema: findSimilarIssuesSchema,
+      execute: (args) => runFindSimilarIssues(ctx, args),
+    });
+    tools.decompose_spec_to_issues = tool({
+      description:
+        "Break a PRD or meeting note into a structured parent issue plus sub-issues with acceptance criteria (review before creating).",
+      inputSchema: decomposeSpecSchema,
+      execute: (args) => runDecomposeSpecToIssues(ctx, args),
+    });
+  }
 
   if (canTier("write_safe")) {
     tools.create_issue = tool({

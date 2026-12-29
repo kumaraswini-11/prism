@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -7,6 +8,8 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
+  vector,
 } from "drizzle-orm/pg-core";
 
 import { organization, user } from "./auth";
@@ -162,3 +165,73 @@ export const workspaceAiSettings = pgTable("workspace_ai_settings", {
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+// Phase 3 — Editable long-term AI memory (user- or workspace-scoped).
+export const aiMemory = pgTable(
+  "ai_memory",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // Null when scope === "workspace"; set to owner user ID when scope === "user".
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    // "user" | "workspace"
+    scope: text("scope").notNull(),
+    key: text("key").notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("ai_memory_org_scope_user_idx").on(
+      table.organizationId,
+      table.scope,
+      table.userId,
+      table.updatedAt,
+    ),
+  ],
+);
+
+// Phase 3 — Hybrid RAG index (pgvector 768-dim cosine HNSW + Postgres FTS GIN).
+// Lives inside the same Neon Postgres database so tenant isolation uses the
+// exact same organization_id boundary with zero external vector-DB sync risk.
+export const aiDocumentEmbedding = pgTable(
+  "ai_document_embedding",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // "issue" | "comment" | "project" | "project_update"
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    label: text("label").notNull(),
+    href: text("href").notNull(),
+    content: text("content").notNull(),
+    contentHash: text("content_hash").notNull(),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_doc_embedding_org_source_uq").on(
+      table.organizationId,
+      table.sourceType,
+      table.sourceId,
+    ),
+    index("ai_doc_embedding_hnsw_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops"),
+    ),
+    index("ai_doc_embedding_fts_idx").using(
+      "gin",
+      sql`to_tsvector('english', ${table.content})`,
+    ),
+  ],
+);

@@ -8,6 +8,7 @@ import {
   type UIMessage,
 } from "ai";
 
+import { listAiMemories } from "@/data/ai-memory";
 import { appendAiMessage, createAiThread, getAiThread } from "@/data/ai-thread";
 import { getWorkspaceAiSettings, recordAiUsage } from "@/data/ai-usage";
 import {
@@ -16,6 +17,7 @@ import {
   releaseAiCommandQuota,
   reserveAiCommandQuota,
 } from "@/data/billing";
+import { env } from "@/env";
 import { authorizeAgentRequest } from "@/features/agent/api-guard";
 import { buildCopilotSystemPrompt } from "@/features/agent/prompt";
 import {
@@ -27,7 +29,7 @@ import {
   type AiExecutionMode,
   aiChatRequestSchema,
 } from "@/features/agent/schemas";
-import { buildAiSdkTools } from "@/features/agent/tools";
+import { buildAiSdkTools, filterToolSetByScope } from "@/features/agent/tools";
 
 export const maxDuration = 60;
 
@@ -69,9 +71,15 @@ export async function POST(request: Request) {
   }
   const { session, workspace } = authResult;
 
-  const [settings, entitlements] = await Promise.all([
+  const [settings, entitlements, memories] = await Promise.all([
     getWorkspaceAiSettings(workspace.id),
     getWorkspaceEntitlements(workspace.id),
+    listAiMemories({
+      organizationId: workspace.id,
+      userId: session.user.id,
+      includeWorkspace: true,
+      limit: 20,
+    }),
   ]);
 
   if (!settings.aiEnabled) {
@@ -184,10 +192,11 @@ export async function POST(request: Request) {
       .reverse()
       .find((m) => m.role === "user");
     const lastUserText = extractFirstText(lastUserMessage);
-    const tools = buildAiSdkTools(toolCtx, {
-      pathname: context.pathname,
+    const tools = filterToolSetByScope(
+      allTools,
+      context.pathname,
       lastUserText,
-    });
+    );
 
     if (lastUserMessage) {
       await appendAiMessage({
@@ -204,6 +213,10 @@ export async function POST(request: Request) {
 
     let latestUsage = { inputTokens: 0, outputTokens: 0, latencyMs: 0 };
 
+    const visibleMemories = entitlements.limits.allowWorkspaceMemory
+      ? memories
+      : memories.filter((m) => m.scope === "user");
+
     const result = streamText({
       model: getAiModel("fast"),
       system: buildCopilotSystemPrompt({
@@ -211,10 +224,19 @@ export async function POST(request: Request) {
         context,
         mode: effectiveMode,
         allowedTiers: entitlements.limits.allowedToolTiers,
+        memories: visibleMemories,
       }),
       messages: modelMessages,
       tools,
       stopWhen: isStepCount(6),
+      maxRetries: 1,
+      providerOptions: {
+        google: {
+          thinkingConfig: {
+            includeThoughts: true,
+          },
+        },
+      },
       onFinish: async ({ usage, totalUsage }) => {
         const latencyMs = Date.now() - startedAt;
         const resolvedUsage = totalUsage ?? usage;
@@ -236,11 +258,62 @@ export async function POST(request: Request) {
     // Persist the exact UIMessage.parts shape (including tool outputs,
     // citations, and HITL proposal payloads) so reloading a thread from
     // history restores every card and citation cleanly.
+    // Quota refunds are awaited inside onEnd (never fire-and-forget) so
+    // serverless runtimes cannot exit before the UPDATE commits.
+    let streamErrored = false;
     const uiStream = toUIMessageStream({
       stream: result.stream,
       tools,
+      sendReasoning: true,
       originalMessages: uiMessages,
-      onEnd: async ({ responseMessage }) => {
+      onError: (error) => {
+        streamErrored = true;
+        console.error("[ai] stream error", error);
+        if (error instanceof Error && error.message) {
+          if (
+            error.message.includes("503") ||
+            /high demand|unavailable|overloaded/i.test(error.message)
+          ) {
+            return "Gemini is temporarily busy (high demand). Please retry in a few seconds — your quota was not charged.";
+          }
+          if (
+            error.message.includes("429") ||
+            /quota|rate limit/i.test(error.message)
+          ) {
+            return "Gemini rate limit reached. Please try again in a moment — your quota was not charged.";
+          }
+          if (env.NODE_ENV !== "production") {
+            return error.message.slice(0, 220);
+          }
+        }
+        return "Failed to generate a response. Your quota was not charged.";
+      },
+      onEnd: async ({ responseMessage, isAborted }) => {
+        if (streamErrored) {
+          await releaseAiCommandQuota(
+            workspace.id,
+            entitlements.usage.periodKey,
+          ).catch((releaseErr) => {
+            console.error(
+              "[ai] failed to release quota after error",
+              releaseErr,
+            );
+          });
+          return;
+        }
+        if (isAborted || responseMessage.parts.length === 0) {
+          return;
+        }
+        const hasVisibleContent = responseMessage.parts.some(
+          (part) =>
+            (part.type === "text" &&
+              typeof part.text === "string" &&
+              part.text.trim().length > 0) ||
+            part.type.startsWith("tool-"),
+        );
+        if (!hasVisibleContent) {
+          return;
+        }
         await appendAiMessage({
           id: responseMessage.id || undefined,
           threadId,

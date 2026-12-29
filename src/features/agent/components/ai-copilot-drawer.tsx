@@ -2,41 +2,20 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import {
-  AlertCircle,
-  ArrowUp,
-  History,
-  Loader2,
-  Plus,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { AlertCircle, Loader2, Plus, Sparkles, X } from "lucide-react";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/shadcn-ui/button";
 import { Card, CardContent } from "@/components/shadcn-ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/shadcn-ui/dropdown-menu";
-import { Textarea } from "@/components/shadcn-ui/textarea";
 import { toast } from "@/components/shadcn-ui/toast";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/shadcn-ui/tooltip";
+import { AiComposer } from "@/features/agent/components/ai-composer";
+import { AiMemoryPopover } from "@/features/agent/components/ai-memory-popover";
 import { AiMessageList } from "@/features/agent/components/ai-message-list";
-import { AiModeSelect } from "@/features/agent/components/ai-mode-select";
+import { AiRetryNotice } from "@/features/agent/components/ai-retry-notice";
+import { AiThreadMenu } from "@/features/agent/components/ai-thread-menu";
 import { AiUpgradePanel } from "@/features/agent/components/ai-upgrade-panel";
-import { VoiceMicButton } from "@/features/agent/components/voice-mic-button";
 import {
   type AiExecutionMode,
   type AiProposal,
@@ -100,6 +79,10 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
   const [proposalOverrides, setProposalOverrides] = useState<
     Record<string, ProposalOverride>
   >({});
+  const [messageTimestamps, setMessageTimestamps] = useState<
+    Record<string, string>
+  >({});
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const executedToolCallsRef = useRef<Set<string>>(new Set());
@@ -133,12 +116,7 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
       }
       if (threadsRes.ok) {
         const data = (await threadsRes.json()) as {
-          threads: {
-            id: string;
-            title: string;
-            mode: AiExecutionMode;
-            updatedAt: string;
-          }[];
+          threads: AiThreadSummary[];
         };
         setThreads(data.threads);
       }
@@ -205,6 +183,8 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
     messages: uiMessages,
     setMessages,
     sendMessage,
+    regenerate,
+    stop,
     status: chatStatus,
     error: chatError,
     clearError,
@@ -213,16 +193,24 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
     onFinish: () => {
       void loadStatusAndThreads();
     },
-    onError: (err) => {
-      toast.add({
-        title: "Prism AI request failed",
-        description: err.message || "Please try again.",
-        type: "error",
-      });
+    onError: () => {
+      void loadStatusAndThreads();
     },
   });
 
   const isStreaming = chatStatus === "submitted" || chatStatus === "streaming";
+
+  useEffect(() => {
+    if (!isStreaming) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isStreaming]);
 
   const runUiActions = useCallback(
     (actions: AiUiAction[]) => {
@@ -243,7 +231,6 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
     [router],
   );
 
-  // Execute live UI co-pilot actions emitted by completed tool calls once each.
   useEffect(() => {
     for (const msg of uiMessages) {
       if (msg.role !== "assistant") continue;
@@ -255,32 +242,89 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
     }
   }, [uiMessages, runUiActions]);
 
+  useEffect(() => {
+    setMessageTimestamps((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      const now = new Date().toISOString();
+      for (const msg of uiMessages) {
+        if (!next[msg.id]) {
+          next[msg.id] = now;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [uiMessages]);
+
   const viewMessages = useMemo(
     () =>
       uiMessages.map((message) =>
-        mapUiMessageToView(message, proposalOverrides),
+        mapUiMessageToView(
+          message,
+          proposalOverrides,
+          messageTimestamps[message.id],
+        ),
       ),
-    [uiMessages, proposalOverrides],
+    [uiMessages, proposalOverrides, messageTimestamps],
   );
 
-  const lastMessageLength =
-    viewMessages[viewMessages.length - 1]?.content.length ?? 0;
+  const lastMessage = viewMessages[viewMessages.length - 1];
+  const lastMessageLength = lastMessage?.content.length ?? 0;
+  const showPendingThinking =
+    isStreaming &&
+    (!lastMessage ||
+      lastMessage.role === "user" ||
+      (!lastMessage.content && !lastMessage.proposal));
+  const pendingLabel =
+    lastMessage?.role === "assistant" &&
+    lastMessage.steps &&
+    lastMessage.steps.length > 0 &&
+    !lastMessage.steps.some((step) => step.status === "running")
+      ? "Writing response…"
+      : "Thinking…";
+  const lastAssistantEmpty =
+    !isStreaming &&
+    !chatError &&
+    lastMessage?.role === "assistant" &&
+    !lastMessage.content &&
+    !lastMessage.proposal &&
+    !lastMessage.disambiguation;
 
   useEffect(() => {
-    if (viewMessages.length === 0 && lastMessageLength === 0) return;
+    if (viewMessages.length === 0 && lastMessageLength === 0 && !isStreaming) {
+      return;
+    }
     const el = scrollRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [viewMessages.length, lastMessageLength]);
+  }, [viewMessages.length, lastMessageLength, isStreaming]);
 
   function handleNewThread() {
     setActiveThreadId(null);
     threadIdRef.current = null;
     setMessages([]);
     setProposalOverrides({});
+    setMessageTimestamps({});
     executedToolCallsRef.current.clear();
     clearError();
+  }
+
+  async function handleDeleteThread(threadId: string): Promise<boolean> {
+    const res = await fetch(
+      `/api/agent/threads/${encodeURIComponent(threadId)}?workspaceSlug=${encodeURIComponent(workspaceSlug)}`,
+      { method: "DELETE" },
+    );
+    if (!res.ok) {
+      toast.add({ title: "Could not delete conversation", type: "error" });
+      return false;
+    }
+    setThreads((prev) => prev.filter((thread) => thread.id !== threadId));
+    if (activeThreadId === threadId) {
+      handleNewThread();
+    }
+    return true;
   }
 
   async function handleSelectThread(thread: AiThreadSummary) {
@@ -289,15 +333,17 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
         `/api/agent/threads/${encodeURIComponent(thread.id)}?workspaceSlug=${encodeURIComponent(workspaceSlug)}`,
       );
       if (!res.ok) {
-        toast.add({
-          title: "Could not load conversation",
-          type: "error",
-        });
+        toast.add({ title: "Could not load conversation", type: "error" });
         return;
       }
       const data = (await res.json()) as {
         thread: AiThreadSummary;
-        messages: { id: string; role: "user" | "assistant"; parts: unknown }[];
+        messages: {
+          id: string;
+          role: "user" | "assistant";
+          parts: unknown;
+          createdAt: string;
+        }[];
         proposals: {
           id: string;
           status: string;
@@ -318,16 +364,20 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
             Boolean(p.previousState),
         };
       }
+      const timestamps: Record<string, string> = {};
+      for (const m of data.messages) {
+        if (m.createdAt) timestamps[m.id] = m.createdAt;
+      }
       setActiveThreadId(thread.id);
       threadIdRef.current = thread.id;
       setMode(data.thread.mode);
       setProposalOverrides(overrides);
+      setMessageTimestamps(timestamps);
       const restored: UIMessage[] = data.messages.map((m) => ({
         id: m.id,
         role: m.role,
         parts: Array.isArray(m.parts) ? (m.parts as UIMessage["parts"]) : [],
       }));
-      // Prevent replaying old navigation/dialog triggers when loading history.
       executedToolCallsRef.current.clear();
       for (const msg of restored) {
         for (const entry of extractToolUiActions(msg)) {
@@ -425,19 +475,26 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
     });
   }
 
+  function handleRetry() {
+    clearError();
+    void regenerate();
+  }
+
   const isFreePlan = agentStatus?.entitlements.planKey === "free";
   const quotaExhausted =
     agentStatus !== null && agentStatus.entitlements.usage.remaining <= 0;
   const planLabel = agentStatus
     ? `${agentStatus.entitlements.planKey === "pro" ? "Pro" : "Free"} · ${agentStatus.entitlements.usage.usedCount}/${agentStatus.entitlements.usage.monthlyLimit}`
     : "…";
+  const quotaTooltip = agentStatus
+    ? `${agentStatus.entitlements.usage.remaining} commands remaining this month`
+    : "Loading plan usage";
 
   return (
     <aside
       aria-label="Prism AI Copilot"
       className="flex size-full min-h-0 flex-col bg-background"
     >
-      {/* Header */}
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-3">
         <div className="flex min-w-0 items-center gap-2">
           <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
@@ -446,44 +503,12 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
           </h2>
         </div>
         <div className="flex items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Conversation history"
-                />
-              }
-            >
-              <History className="size-3.5" aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Recent threads</DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                {threads.length === 0 ? (
-                  <DropdownMenuItem disabled>
-                    No saved conversations yet
-                  </DropdownMenuItem>
-                ) : (
-                  threads.map((thread) => (
-                    <DropdownMenuItem
-                      key={thread.id}
-                      onClick={() => void handleSelectThread(thread)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {thread.title}
-                      </span>
-                    </DropdownMenuItem>
-                  ))
-                )}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <AiMemoryPopover workspaceSlug={workspaceSlug} />
+          <AiThreadMenu
+            threads={threads}
+            onSelectThread={(thread) => void handleSelectThread(thread)}
+            onDeleteThread={handleDeleteThread}
+          />
           <Button
             type="button"
             variant="ghost"
@@ -505,7 +530,6 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {/* Body */}
       {statusLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <Loader2
@@ -592,91 +616,58 @@ export function AiCopilotDrawer({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
             )}
+            {showPendingThinking ? (
+              <div
+                aria-live="polite"
+                className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"
+              >
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                <span>
+                  {elapsedSeconds > 0
+                    ? `${pendingLabel} ${elapsedSeconds}s`
+                    : pendingLabel}
+                </span>
+              </div>
+            ) : null}
+            {lastAssistantEmpty ? (
+              <AiRetryNotice
+                tone="muted"
+                message="The model finished those steps without returning a final answer. Please try again."
+                onRetry={handleRetry}
+              />
+            ) : null}
             {chatError ? (
-              <p className="mt-3 rounded-md bg-destructive/10 px-2.5 py-1.5 text-11 text-destructive">
-                {chatError.message || "Something went wrong."}
-              </p>
+              <AiRetryNotice
+                tone="error"
+                message={
+                  chatError.message ||
+                  "Failed to generate a response. Your quota was not charged."
+                }
+                onRetry={handleRetry}
+              />
             ) : null}
           </div>
 
-          {/* Composer */}
-          <div className="shrink-0 px-3 pt-2 pb-3">
-            <div className="rounded-xl border bg-card px-2.5 pt-2 pb-1.5 shadow-xs transition-colors focus-within:border-ring">
-              <Textarea
-                rows={2}
-                value={input}
-                placeholder={
-                  isStreaming
-                    ? "Thinking…"
-                    : "Ask anything… (try 'open projects' or 'list my issues')"
-                }
-                onChange={(event) => {
-                  setInput(event.target.value);
-                  setViaVoice(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    submitPrompt(input, viaVoice);
-                  }
-                }}
-                className="max-h-36 min-h-11 resize-none scrollbar-thin overflow-y-auto border-0 bg-transparent px-1 py-0.5 text-xs shadow-none focus-visible:ring-0 dark:bg-transparent dark:focus-visible:ring-0"
-              />
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1">
-                  <AiModeSelect
-                    value={mode}
-                    onChange={(next) => void handleModeChange(next)}
-                    isFreePlan={Boolean(isFreePlan)}
-                  />
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="h-6 px-1.5 text-10 text-muted-foreground tabular-nums hover:text-foreground"
-                        />
-                      }
-                    >
-                      {planLabel}
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {agentStatus
-                        ? `${agentStatus.entitlements.usage.remaining} commands remaining this month`
-                        : "Loading plan usage"}
-                    </TooltipContent>
-                  </Tooltip>
-                  {agentStatus?.allowVoice !== false ? (
-                    <VoiceMicButton
-                      disabled={isStreaming}
-                      onTranscript={(transcript) => {
-                        setInput(transcript);
-                        setViaVoice(true);
-                      }}
-                    />
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    aria-label="Send message"
-                    disabled={isStreaming || input.trim().length === 0}
-                    onClick={() => submitPrompt(input, viaVoice)}
-                    className="rounded-full"
-                  >
-                    {isStreaming ? (
-                      <Loader2 className="size-3 animate-spin" aria-hidden />
-                    ) : (
-                      <ArrowUp className="size-3.5" aria-hidden />
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <AiComposer
+            input={input}
+            onInputChange={(value) => {
+              setInput(value);
+              setViaVoice(false);
+            }}
+            onVoiceTranscript={(transcript) => {
+              setInput(transcript);
+              setViaVoice(true);
+            }}
+            onSubmit={() => submitPrompt(input, viaVoice)}
+            onStop={() => void stop()}
+            isStreaming={isStreaming}
+            mode={mode}
+            onModeChange={(next) => void handleModeChange(next)}
+            isFreePlan={Boolean(isFreePlan)}
+            allowVoice={agentStatus?.allowVoice !== false}
+            planLabel={planLabel}
+            quotaTooltip={quotaTooltip}
+          />
         </>
       )}
     </aside>

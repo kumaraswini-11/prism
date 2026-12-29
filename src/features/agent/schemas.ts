@@ -87,6 +87,8 @@ export type AiMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  reasoning?: string;
+  isReasoningStreaming?: boolean;
   viaVoice?: boolean;
   steps?: AiStep[];
   citations?: AiCitation[];
